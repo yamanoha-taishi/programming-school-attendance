@@ -1,0 +1,37 @@
+// 保護者一覧の行（admin.guardians.index）
+export type GuardianListItem = {
+    id: number;
+    member_code: string;
+    name: string;
+    name_kana: string | null;
+    // 削除されていない生徒の名前
+    students: string[];
+};
+
+// 保護者の編集画面（admin.guardians.edit）
+export type GuardianDetail = {
+    id: number;
+    member_code: string;
+    name: string;
+    name_kana: string | null;
+    email: string | null;
+    students: {
+        id: number;
+        name: string;
+        school_class: string | null;
+        grade: string;
+    }[];
+};
+
+// 登録・編集のフォームで送るもの
+export type GuardianFormData = {
+    name: string;
+    name_kana: string;
+    email: string;
+};
+
+// 発行した初期パスワード。一度だけのフラッシュで受け取る
+export type IssuedPassword = {
+    kind: 'created' | 'reissued';
+    password: string;
+};
