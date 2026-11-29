@@ -73,13 +73,13 @@ class InertiaSharedAuthUserTest extends TestCase
     public function test_auth_user_is_limited_to_id_name_and_email()
     {
         // Guardian・Staffモデルはpassword以外を隠していないため、
-        // フルの属性を共有してしまうとnote（運用側の特記事項）等の
+        // フルの属性を共有してしまうとnote（スタッフの特記事項）等の
         // 内部情報が全ページのHTMLに露出してしまう。id/name/emailだけに
-        // 絞られていることを確認する。
-        $guardian = Guardian::factory()->create(['note' => '月謝滞納あり／要注意']);
+        // 絞られていることを確認する（保護者には特記事項が無いので、スタッフで確かめる）。
+        $staff = Staff::factory()->create(['note' => 'シフトは土曜のみ']);
 
         $this->post(route('login'), [
-            'member_code' => $guardian->member_code,
+            'member_code' => $staff->member_code,
             'password' => 'password',
         ]);
 
@@ -90,9 +90,9 @@ class InertiaSharedAuthUserTest extends TestCase
         // の冗長な保険として残す）。
         $response->assertInertia(fn ($page) => $page
             ->has('auth.user', fn ($user) => $user
-                ->where('id', $guardian->id)
-                ->where('name', $guardian->name)
-                ->where('email', $guardian->email)
+                ->where('id', $staff->id)
+                ->where('name', $staff->name)
+                ->where('email', $staff->email)
                 ->missing('note')
                 ->missing('member_code')
                 ->missing('deleted_at')
