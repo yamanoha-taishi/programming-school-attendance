@@ -166,6 +166,14 @@ describe('保護者の編集画面', () => {
         await user.click(screen.getByRole('button', { name: 'コピー' }));
 
         expect(writeText).toHaveBeenCalledWith('Ab3dEf7hJk');
+
+        // 閉じるまで「✓ コピーしました」のまま。押せるままで、押せばもう一度コピーできる
+        const copied = screen.getByRole('button', { name: '✓ コピーしました' });
+        expect((copied as HTMLButtonElement).disabled).toBe(false);
+
+        await user.click(copied);
+
+        expect(writeText).toHaveBeenCalledTimes(2);
         expect(
             screen.getByRole('button', { name: '✓ コピーしました' }),
         ).toBeTruthy();

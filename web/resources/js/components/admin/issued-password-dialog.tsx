@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -25,10 +25,9 @@ export default function IssuedPasswordDialog({
     memberCode: string;
     password: string;
 }) {
+    // 一度コピーしたら、ダイアログを閉じるまで「✓ コピーしました」のままにする
+    // （閉じるとこの部品ごと消えるので、次に発行したときは「コピー」に戻る）
     const [copied, setCopied] = useState(false);
-    const timer = useRef<number | undefined>(undefined);
-
-    useEffect(() => () => window.clearTimeout(timer.current), []);
 
     async function copy() {
         try {
@@ -38,10 +37,9 @@ export default function IssuedPasswordDialog({
             return;
         }
 
-        // トーストはダイアログの後ろに隠れるので、ボタンの文字を数秒変えて知らせる
+        // トーストはダイアログの後ろに隠れるので、ボタンの文字を変えて知らせる。
+        // ボタンは押せるままにして、押せばもう一度コピーできる
         setCopied(true);
-        window.clearTimeout(timer.current);
-        timer.current = window.setTimeout(() => setCopied(false), 2000);
     }
 
     return (
