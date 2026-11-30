@@ -22,18 +22,26 @@ use Inertia\Response;
  */
 class GuardianController extends Controller
 {
+    /**
+     * 名前・カナから、半角・全角の空白を除いて比べる SQL。
+     * PostgreSQL・SQLite のどちらでも動く replace を使う
+     */
+    private const NAME_LIKE = "replace(replace(name, ' ', ''), '　', '') like ?";
+
+    private const NAME_KANA_LIKE = "replace(replace(name_kana, ' ', ''), '　', '') like ?";
+
     public function index(Request $request): Response
     {
         $search = trim((string) mb_convert_kana((string) $request->query('q', ''), 's'));
 
+        // 空白は無視して比べる（「佐藤陽子」でも「佐藤 陽子」でも当たる）
+        $keyword = (string) preg_replace('/\s+/u', '', $search);
+
         $query = Guardian::query()
             ->with(['students' => fn ($students) => $students->orderBy('id')])
-            ->orderBy('member_code');
-
-        // 空白で区切った語を、すべて含む保護者だけにする
-        foreach (preg_split('/\s+/u', $search, -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
-            $query->where(fn (Builder $where) => $this->matches($where, $word));
-        }
+            ->orderBy('member_code')
+            ->when($keyword !== '', fn (Builder $query) => $query
+                ->where(fn (Builder $where) => $this->matches($where, $keyword)));
 
         $guardians = $query->get()->map(fn (Guardian $guardian) => [
             'id' => $guardian->id,
@@ -135,21 +143,22 @@ class GuardianController extends Controller
     }
 
     /**
-     * 名前・名前カナ・会員番号・生徒の名前のどれかに、語が含まれる。
-     * 名前カナは、ひらがなで入力しても見つかるようにカタカナに変えてから比べる
+     * 保護者の名前・カナ、生徒の名前・カナ、会員番号のどれかに、検索の文字が含まれる。
+     * 名前・カナは空白を除いてから比べる。カナは、ひらがな・半角カナで入力しても
+     * 見つかるように、全角カタカナに直してから比べる
      *
      * @param  Builder<Guardian>  $where
      */
-    private function matches(Builder $where, string $word): void
+    private function matches(Builder $where, string $keyword): void
     {
-        $like = "%{$word}%";
-        $kanaLike = '%'.mb_convert_kana($word, 'KVC').'%';
+        $like = "%{$keyword}%";
+        $kanaLike = '%'.mb_convert_kana($keyword, 'KVC').'%';
 
-        $where->where('name', 'like', $like)
-            ->orWhere('name_kana', 'like', $kanaLike)
+        $where->whereRaw(self::NAME_LIKE, [$like])
+            ->orWhereRaw(self::NAME_KANA_LIKE, [$kanaLike])
             ->orWhere('member_code', 'like', $like)
             ->orWhereHas('students', fn (Builder $students) => $students
-                ->where('name', 'like', $like)
-                ->orWhere('name_kana', 'like', $kanaLike));
+                ->whereRaw(self::NAME_LIKE, [$like])
+                ->orWhereRaw(self::NAME_KANA_LIKE, [$kanaLike]));
     }
 }

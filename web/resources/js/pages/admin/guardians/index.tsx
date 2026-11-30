@@ -56,7 +56,7 @@ export default function GuardiansIndex({
                     <Input
                         type="search"
                         aria-label="保護者を検索"
-                        placeholder="名前・会員番号で検索"
+                        placeholder="名前・生徒名・会員番号"
                         enterKeyHint="search"
                         value={query}
                         onChange={(event) => changeQuery(event.target.value)}
@@ -89,7 +89,7 @@ export default function GuardiansIndex({
                                 「{search}」に一致する保護者はいません
                             </p>
                             <p className="text-sm text-muted-foreground">
-                                名前・カナ・会員番号・生徒の名前で検索できます
+                                保護者・生徒の名前や会員番号で検索できます。名前はひらがなでも探せます。
                             </p>
                         </div>
                     ) : (
