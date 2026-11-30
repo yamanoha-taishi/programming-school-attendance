@@ -66,10 +66,11 @@ export default function IssuedPasswordDialog({
                     <p className="text-sm text-muted-foreground">
                         初期パスワード
                     </p>
-                    <div className="flex items-center gap-2 rounded-lg bg-background px-3 py-2">
+                    {/* パスワードは1行で中央寄せ。「コピー」はその下に、箱の幅いっぱいに置く */}
+                    <div className="grid gap-2 rounded-lg bg-background px-3 py-3">
                         <span
                             data-testid="issued-password"
-                            className="flex-1 font-mono text-[26px] font-bold tracking-wider break-all"
+                            className="text-center font-mono text-[26px] font-bold tracking-wider whitespace-nowrap"
                         >
                             {password}
                         </span>
@@ -79,8 +80,8 @@ export default function IssuedPasswordDialog({
                             onClick={copy}
                             className={
                                 copied
-                                    ? 'border-status-attend bg-status-attend-bg text-status-attend-text hover:bg-status-attend-bg hover:text-status-attend-text'
-                                    : undefined
+                                    ? 'w-full border-status-attend bg-status-attend-bg text-status-attend-text hover:bg-status-attend-bg hover:text-status-attend-text'
+                                    : 'w-full'
                             }
                         >
                             {copied ? '✓ コピーしました' : 'コピー'}
