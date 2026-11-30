@@ -98,12 +98,44 @@ class GuardianTest extends TestCase
             ->has('guardians', 1)
             ->where('guardians.0.id', $suzuki->id));
 
-        // 空白で区切ると、すべての語を含む保護者だけ（全角の空白でもよい）
-        $search('鈴木　ゆい')->assertInertia(fn (Assert $page) => $page
+        // 生徒のカナ（半角カナで入力しても見つかる）
+        $search('ｽｽﾞｷﾕｲ')->assertInertia(fn (Assert $page) => $page
             ->has('guardians', 1)
             ->where('guardians.0.id', $suzuki->id));
-        $search('佐藤 ゆい')->assertInertia(fn (Assert $page) => $page
+
+        // どれにも当たらない
+        $search('山田')->assertInertia(fn (Assert $page) => $page
+            ->where('total', 2)
             ->has('guardians', 0));
+    }
+
+    public function test_index_search_ignores_spaces()
+    {
+        $this->seed([SectionSeeder::class, SchoolClassSeeder::class]);
+        $sato = Guardian::factory()->create(['name' => '佐藤 陽子', 'name_kana' => 'サトウ ヨウコ']);
+        $suzuki = Guardian::factory()->create(['name' => '鈴木 大輔', 'name_kana' => 'スズキ ダイスケ']);
+        Student::factory()->create(['guardian_id' => $suzuki->id, 'name' => '鈴木　ゆい', 'name_kana' => 'スズキ ユイ']);
+
+        $search = fn (string $q) => $this->actingAs($this->staff, 'staff')
+            ->get(route('admin.guardians.index', ['q' => $q]));
+
+        // 保存された名前に空白があっても、詰めて打てば当たる
+        foreach (['佐藤陽子', '佐藤 陽子', '佐藤　陽子', 'さとうようこ', 'サトウ　ヨウコ'] as $q) {
+            $search($q)->assertInertia(fn (Assert $page) => $page
+                ->has('guardians', 1)
+                ->where('guardians.0.id', $sato->id));
+        }
+
+        // 生徒の名前（全角の空白入り）・カナも同じ
+        foreach (['鈴木ゆい', 'すずき ゆい'] as $q) {
+            $search($q)->assertInertia(fn (Assert $page) => $page
+                ->has('guardians', 1)
+                ->where('guardians.0.id', $suzuki->id));
+        }
+
+        // 画面には、入力した文字をそのまま返す（全角の空白は半角にそろえる）
+        $search('佐藤　陽子')->assertInertia(fn (Assert $page) => $page
+            ->where('search', '佐藤 陽子'));
     }
 
     // ---- 登録 ----

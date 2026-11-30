@@ -84,6 +84,9 @@ describe('保護者一覧画面', () => {
         expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe(
             '佐藤',
         );
+        expect(screen.getByRole('searchbox').getAttribute('placeholder')).toBe(
+            '名前・生徒名・会員番号',
+        );
     });
 
     it('検索して0件のときは、一致しないことと、検索できるものを出す', () => {
@@ -92,6 +95,11 @@ describe('保護者一覧画面', () => {
         expect(screen.getByText('該当 0件／全2件')).toBeTruthy();
         expect(
             screen.getByText('「山田」に一致する保護者はいません'),
+        ).toBeTruthy();
+        expect(
+            screen.getByText(
+                '保護者・生徒の名前や会員番号で検索できます。名前はひらがなでも探せます。',
+            ),
         ).toBeTruthy();
         expect(screen.queryByRole('list', { name: '保護者' })).toBeNull();
     });
