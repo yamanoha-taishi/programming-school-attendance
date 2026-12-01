@@ -9,6 +9,10 @@ return [
     'min' => [
         'string' => ':attributeは:min文字以上で入力してください。',
     ],
+    'max' => [
+        'string' => ':attributeは:max文字以内で入力してください。',
+    ],
+    'unique' => 'この:attributeはすでに使われています。',
     'password' => [
         'letters' => ':attributeには英字を1文字以上含めてください。',
         'numbers' => ':attributeには数字を1文字以上含めてください。',

@@ -66,6 +66,11 @@ bash scripts/check.sh front    # フロントだけ変更したとき
 - 補講先での出欠（`makeup_status`）は、補講先に別レコードを作らず、元の欠席レコードに持たせる
 - 出席記録の保存は `updateOrCreate()`（student_id・lesson_idの複合キー）。削除ルートは作らない。出欠を未記録に戻す操作も作らない
 - ルート・コントローラー・Inertiaページの対応は `docs/design/ルーティング設計.md` に従う。新しいルートを足すときは、このドキュメントも更新する
+- 名前（`name`）・名前カナ（`name_kana`）は、保存の前に次のようにそろえる
+  - 名前・名前カナとも、全角の空白は半角にし、続いた空白は1つにまとめ、前後の空白を取る
+  - 名前カナは、ひらがな・半角カナで入力されても、全角カタカナにそろえる
+  - 処理は `app/Support/PersonName.php` にまとめてある。FormRequest では `App\Http\Requests\Concerns\NormalizesPersonName` トレイトを使う（`GuardianRequest` が使っている）
+  - 次の画面でも、このトレイトを使って同じようにそろえる：生徒の登録・編集、スタッフの登録・編集、プロフィール設定（運営向け・保護者向け）
 
 ## デザインの決まり
 

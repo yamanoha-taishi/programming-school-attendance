@@ -145,7 +145,7 @@ class FamilySeeder extends Seeder
     // メソッドの戻り値として返し、@returnで形を宣言している。
     /**
      * @return list<array{
-     *     guardian: array{member_code: string, name: string, name_kana: string, email: string|null, note: string|null},
+     *     guardian: array{member_code: string, name: string, name_kana: string, email: string|null},
      *     students: list<array{
      *         name: string,
      *         name_kana: string,
@@ -162,45 +162,45 @@ class FamilySeeder extends Seeder
     {
         return [
             [
-                'guardian' => ['member_code' => '0001', 'name' => '佐藤 直子', 'name_kana' => 'サトウ ナオコ', 'email' => 'guardian0001@example.com', 'note' => 'きょうだいで通室中'],
+                'guardian' => ['member_code' => '0001', 'name' => '佐藤 直子', 'name_kana' => 'サトウ ナオコ', 'email' => 'guardian0001@example.com'],
                 'students' => [
                     ['name' => '佐藤はると', 'name_kana' => 'サトウハルト', 'gender' => 'male', 'grade' => '小4', 'class' => 'B2', 'section' => ['B', '土']],
                     ['name' => '佐藤ひな', 'name_kana' => 'サトウヒナ', 'gender' => 'female', 'grade' => '年長', 'class' => 'A1', 'section' => ['A1', '土']],
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0002', 'name' => '鈴木 大輔', 'name_kana' => 'スズキ ダイスケ', 'email' => 'guardian0002@example.com', 'note' => null],
+                'guardian' => ['member_code' => '0002', 'name' => '鈴木 大輔', 'name_kana' => 'スズキ ダイスケ', 'email' => 'guardian0002@example.com'],
                 'students' => [
                     ['name' => '鈴木そら', 'name_kana' => 'スズキソラ', 'gender' => 'male', 'grade' => '小3', 'class' => 'B1', 'section' => ['B', '月']],
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0003', 'name' => '高橋 智子', 'name_kana' => 'タカハシ トモコ', 'email' => null, 'note' => '平日日中は仕事のため電話に出られないことが多いです'],
+                'guardian' => ['member_code' => '0003', 'name' => '高橋 智子', 'name_kana' => 'タカハシ トモコ', 'email' => null],
                 'students' => [
                     ['name' => '高橋あおい', 'name_kana' => 'タカハシアオイ', 'gender' => 'female', 'grade' => '小1', 'class' => 'A2', 'section' => ['A2', '月']],
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0004', 'name' => '田中 健太', 'name_kana' => 'タナカ ケンタ', 'email' => 'guardian0004@example.com', 'note' => 'きょうだいで通室中'],
+                'guardian' => ['member_code' => '0004', 'name' => '田中 健太', 'name_kana' => 'タナカ ケンタ', 'email' => 'guardian0004@example.com'],
                 'students' => [
                     ['name' => '田中さくら', 'name_kana' => 'タナカサクラ', 'gender' => 'female', 'grade' => '小5', 'class' => 'B3', 'section' => ['B', '水']],
                     ['name' => '田中めい', 'name_kana' => 'タナカメイ', 'gender' => 'female', 'grade' => '小2', 'class' => 'A3', 'section' => ['A3', '火']],
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0005', 'name' => '伊藤 由美', 'name_kana' => 'イトウ ユミ', 'email' => 'guardian0005@example.com', 'note' => null],
+                'guardian' => ['member_code' => '0005', 'name' => '伊藤 由美', 'name_kana' => 'イトウ ユミ', 'email' => 'guardian0005@example.com'],
                 'students' => [
                     ['name' => '伊藤ゆうま', 'name_kana' => 'イトウユウマ', 'gender' => 'male', 'grade' => '中1', 'class' => 'B5', 'section' => ['B', '月'], 'note' => 'プログラミング経験があり、進度が早め'],
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0006', 'name' => '渡辺 和也', 'name_kana' => 'ワタナベ カズヤ', 'email' => 'guardian0006@example.com', 'note' => null],
+                'guardian' => ['member_code' => '0006', 'name' => '渡辺 和也', 'name_kana' => 'ワタナベ カズヤ', 'email' => 'guardian0006@example.com'],
                 'students' => [
                     ['name' => '渡辺いつき', 'name_kana' => 'ワタナベイツキ', 'gender' => 'male', 'grade' => '年中', 'class' => 'A1', 'section' => ['A1', '火'], 'note' => '人見知りのため、最初は保護者同伴で参加'],
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0007', 'name' => '山本 恵子', 'name_kana' => 'ヤマモト ケイコ', 'email' => 'guardian0007@example.com', 'note' => 'きょうだい3人で通室中'],
+                'guardian' => ['member_code' => '0007', 'name' => '山本 恵子', 'name_kana' => 'ヤマモト ケイコ', 'email' => 'guardian0007@example.com'],
                 'students' => [
                     ['name' => '山本りく', 'name_kana' => 'ヤマモトリク', 'gender' => 'male', 'grade' => '中2', 'class' => 'B6', 'section' => ['B', '土']],
                     ['name' => '山本かいと', 'name_kana' => 'ヤマモトカイト', 'gender' => 'male', 'grade' => '小3', 'class' => 'B1', 'section' => ['B', '土']],
@@ -208,93 +208,93 @@ class FamilySeeder extends Seeder
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0008', 'name' => '中村 拓也', 'name_kana' => 'ナカムラ タクヤ', 'email' => 'guardian0008@example.com', 'note' => null],
+                'guardian' => ['member_code' => '0008', 'name' => '中村 拓也', 'name_kana' => 'ナカムラ タクヤ', 'email' => 'guardian0008@example.com'],
                 'students' => [
                     ['name' => '中村こはる', 'name_kana' => 'ナカムラコハル', 'gender' => 'female', 'grade' => '年長', 'class' => 'A1', 'section' => ['A1', '火']],
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0009', 'name' => '小川 美穂', 'name_kana' => 'オガワ ミホ', 'email' => 'guardian0009@example.com', 'note' => '連絡は電話よりメール希望'],
+                'guardian' => ['member_code' => '0009', 'name' => '小川 美穂', 'name_kana' => 'オガワ ミホ', 'email' => 'guardian0009@example.com'],
                 'students' => [
                     ['name' => '小川ゆな', 'name_kana' => 'オガワユナ', 'gender' => 'female', 'grade' => '小1', 'class' => 'A2', 'section' => ['A2', '水']],
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0010', 'name' => '石井 翔太', 'name_kana' => 'イシイ ショウタ', 'email' => null, 'note' => null],
+                'guardian' => ['member_code' => '0010', 'name' => '石井 翔太', 'name_kana' => 'イシイ ショウタ', 'email' => null],
                 'students' => [
                     ['name' => '石井れん', 'name_kana' => 'イシイレン', 'gender' => 'male', 'grade' => '小6', 'class' => 'B4', 'section' => ['B', '水']],
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0011', 'name' => '森 綾', 'name_kana' => 'モリ アヤ', 'email' => 'guardian0011@example.com', 'note' => 'きょうだいで通室中'],
+                'guardian' => ['member_code' => '0011', 'name' => '森 綾', 'name_kana' => 'モリ アヤ', 'email' => 'guardian0011@example.com'],
                 'students' => [
                     ['name' => '森つむぎ', 'name_kana' => 'モリツムギ', 'gender' => 'female', 'grade' => '小4', 'class' => 'B2', 'section' => ['B', '木']],
                     ['name' => '森ほのか', 'name_kana' => 'モリホノカ', 'gender' => 'female', 'grade' => '小1', 'class' => 'A2', 'section' => ['A2', '金']],
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0012', 'name' => '池田 裕介', 'name_kana' => 'イケダ ユウスケ', 'email' => 'guardian0012@example.com', 'note' => null],
+                'guardian' => ['member_code' => '0012', 'name' => '池田 裕介', 'name_kana' => 'イケダ ユウスケ', 'email' => 'guardian0012@example.com'],
                 'students' => [
                     ['name' => '池田あさひ', 'name_kana' => 'イケダアサヒ', 'gender' => 'male', 'grade' => '中3', 'class' => 'B6', 'section' => ['B', '木'], 'note' => '受験準備のため来月は休会予定', 'leave' => 'upcoming'],
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0013', 'name' => '橋本 麻美', 'name_kana' => 'ハシモト アサミ', 'email' => 'guardian0013@example.com', 'note' => 'お迎えは祖母が担当することがあります'],
+                'guardian' => ['member_code' => '0013', 'name' => '橋本 麻美', 'name_kana' => 'ハシモト アサミ', 'email' => 'guardian0013@example.com'],
                 'students' => [
                     ['name' => '橋本みお', 'name_kana' => 'ハシモトミオ', 'gender' => 'female', 'grade' => '年中', 'class' => 'A1', 'section' => ['A1', '金']],
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0014', 'name' => '阿部 陽子', 'name_kana' => 'アベ ヨウコ', 'email' => 'guardian0014@example.com', 'note' => null],
+                'guardian' => ['member_code' => '0014', 'name' => '阿部 陽子', 'name_kana' => 'アベ ヨウコ', 'email' => 'guardian0014@example.com'],
                 'students' => [
                     ['name' => '阿部たいち', 'name_kana' => 'アベタイチ', 'gender' => 'male', 'grade' => '小2', 'class' => 'A3', 'section' => ['A3', '金'], 'note' => 'タイピングがまだ苦手なので個別サポートが必要'],
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0015', 'name' => '清水 学', 'name_kana' => 'シミズ マナブ', 'email' => 'guardian0015@example.com', 'note' => 'きょうだいで通室中'],
+                'guardian' => ['member_code' => '0015', 'name' => '清水 学', 'name_kana' => 'シミズ マナブ', 'email' => 'guardian0015@example.com'],
                 'students' => [
                     ['name' => '清水けんと', 'name_kana' => 'シミズケント', 'gender' => 'male', 'grade' => '小5', 'class' => 'B3', 'section' => ['B', '土']],
                     ['name' => '清水はやと', 'name_kana' => 'シミズハヤト', 'gender' => 'male', 'grade' => '小2', 'class' => 'A3', 'section' => ['A3', '土']],
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0016', 'name' => '山崎 香織', 'name_kana' => 'ヤマザキ カオリ', 'email' => 'guardian0016@example.com', 'note' => null],
+                'guardian' => ['member_code' => '0016', 'name' => '山崎 香織', 'name_kana' => 'ヤマザキ カオリ', 'email' => 'guardian0016@example.com'],
                 'students' => [
                     ['name' => '山崎りこ', 'name_kana' => 'ヤマザキリコ', 'gender' => 'female', 'grade' => '小6', 'class' => 'B4', 'section' => ['B', '土'], 'note' => '人前で発表するのが得意'],
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0017', 'name' => '岡田 修', 'name_kana' => 'オカダ オサム', 'email' => null, 'note' => null],
+                'guardian' => ['member_code' => '0017', 'name' => '岡田 修', 'name_kana' => 'オカダ オサム', 'email' => null],
                 'students' => [
                     ['name' => '岡田ことね', 'name_kana' => 'オカダコトネ', 'gender' => 'female', 'grade' => '小1', 'class' => 'A2', 'section' => ['A2', '土']],
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0018', 'name' => '前田 沙織', 'name_kana' => 'マエダ サオリ', 'email' => 'guardian0018@example.com', 'note' => null],
+                'guardian' => ['member_code' => '0018', 'name' => '前田 沙織', 'name_kana' => 'マエダ サオリ', 'email' => 'guardian0018@example.com'],
                 'students' => [
                     ['name' => '前田ゆい', 'name_kana' => 'マエダユイ', 'gender' => 'female', 'grade' => '小1', 'class' => 'A2', 'section' => ['A2', '土'], 'note' => '体験時からタブレット操作にすぐ慣れていた'],
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0019', 'name' => '藤田 亮', 'name_kana' => 'フジタ リョウ', 'email' => 'guardian0019@example.com', 'note' => null],
+                'guardian' => ['member_code' => '0019', 'name' => '藤田 亮', 'name_kana' => 'フジタ リョウ', 'email' => 'guardian0019@example.com'],
                 'students' => [
                     ['name' => '藤田しおん', 'name_kana' => 'フジタシオン', 'gender' => null, 'grade' => '小1', 'class' => 'A2', 'section' => ['A2', '土'], 'note' => '家庭の都合により休会中（再開時期は未定）', 'leave' => 'current'],
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0020', 'name' => '後藤 紀子', 'name_kana' => 'ゴトウ ノリコ', 'email' => 'guardian0020@example.com', 'note' => null],
+                'guardian' => ['member_code' => '0020', 'name' => '後藤 紀子', 'name_kana' => 'ゴトウ ノリコ', 'email' => 'guardian0020@example.com'],
                 'students' => [
                     ['name' => '後藤みさき', 'name_kana' => 'ゴトウミサキ', 'gender' => 'female', 'grade' => '小2', 'class' => 'A3', 'section' => ['A3', '土']],
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0021', 'name' => '長谷川 聡', 'name_kana' => 'ハセガワ サトシ', 'email' => 'guardian0021@example.com', 'note' => null],
+                'guardian' => ['member_code' => '0021', 'name' => '長谷川 聡', 'name_kana' => 'ハセガワ サトシ', 'email' => 'guardian0021@example.com'],
                 'students' => [
                     ['name' => '長谷川ゆき', 'name_kana' => 'ハセガワユキ', 'gender' => 'female', 'grade' => '年中', 'class' => 'A1', 'section' => ['A1', '土']],
                 ],
             ],
             [
-                'guardian' => ['member_code' => '0022', 'name' => '村上 雅人', 'name_kana' => 'ムラカミ マサト', 'email' => 'guardian0022@example.com', 'note' => null],
+                'guardian' => ['member_code' => '0022', 'name' => '村上 雅人', 'name_kana' => 'ムラカミ マサト', 'email' => 'guardian0022@example.com'],
                 'students' => [
                     ['name' => '村上ひろと', 'name_kana' => 'ムラカミヒロト', 'gender' => 'male', 'grade' => '中1', 'class' => 'B5', 'section' => ['B', '土']],
                 ],

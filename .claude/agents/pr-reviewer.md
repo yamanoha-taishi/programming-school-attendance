@@ -20,6 +20,15 @@ git diff --stat origin/main...HEAD
 git diff --ignore-cr-at-eol origin/main...HEAD
 ```
 
+起点のコミットを渡されたとき（前回のレビューのあとに変わったところだけを見るとき）は、次の差分だけを見る。指摘はこの差分の中のものに絞る。前のレビューのコメントがあれば読み、指摘した点が直っているかも確かめる。
+
+```bash
+git log --oneline <起点>..HEAD
+git diff --stat <起点>..HEAD
+git diff --ignore-cr-at-eol <起点>..HEAD
+gh pr view --json comments -q '.comments[].body'
+```
+
 あわせて、`CLAUDE.md` と、差分に関係する設計書（`docs/design/` の要件定義書・ルーティング設計・テーブル定義書・デザイントークン定義書）を読む。PR の説明文は `gh pr view --json body -q .body` で読む。
 
 ## 確かめる観点

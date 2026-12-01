@@ -19,6 +19,12 @@ const buttonVariants = cva(
           "bg-secondary text-secondary-foreground shadow-xs hover:bg-secondary/80",
         ghost: "hover:bg-accent hover:text-accent-foreground",
         link: "text-primary underline-offset-4 hover:underline",
+        // 削除など、元に戻せない操作。淡い赤系で、ベタ塗りしない（デザイントークン定義書「危険色を使ってよい場面」）
+        danger:
+          "border border-status-absent/40 bg-status-absent-bg text-status-absent-text hover:bg-status-absent-bg/70",
+        // 移動する操作（一覧の「＋ 新規登録」など）。青い枠・青い文字
+        "outline-primary":
+          "border border-primary bg-card text-primary hover:bg-primary-tint",
       },
       size: {
         default: "h-11 px-4 py-2 has-[>svg]:px-3",

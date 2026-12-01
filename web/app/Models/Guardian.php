@@ -32,7 +32,6 @@ class Guardian extends Authenticatable
         'name_kana',
         'email',
         'password',
-        'note',
     ];
 
     /**
