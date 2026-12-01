@@ -177,10 +177,29 @@ describe('保護者の編集画面', () => {
                 value: { writeText },
                 configurable: true,
             });
-            mocks.flash = {
-                issuedPassword: { kind: 'created', password: 'Ab3dEf7hJk' },
-            };
         });
+
+        // 編集画面を開き、再発行した初期パスワードの知らせを届ける（再発行は画面を開き直さないため）
+        function renderWithReissuedPassword() {
+            render(<GuardiansEdit guardian={guardian()} />);
+
+            act(() => {
+                for (const listener of mocks.flashListeners) {
+                    listener({
+                        detail: {
+                            flash: {
+                                issuedPassword: {
+                                    kind: 'reissued',
+                                    password: 'Ab3dEf7hJk',
+                                    member_code: '0001',
+                                    name: '佐藤 陽子',
+                                },
+                            },
+                        },
+                    });
+                }
+            });
+        }
 
         afterEach(() => {
             vi.useRealTimers();
@@ -194,10 +213,12 @@ describe('保護者の編集画面', () => {
         }
 
         it('発行した初期パスワードを一度だけ見せ、コピーすると文字を変えて読み上げソフトにも知らせる', async () => {
-            render(<GuardiansEdit guardian={guardian()} />);
+            renderWithReissuedPassword();
 
             expect(
-                screen.getByRole('heading', { name: '保護者を登録しました' }),
+                screen.getByRole('heading', {
+                    name: 'パスワードを再発行しました',
+                }),
             ).toBeTruthy();
             expect(screen.getByTestId('issued-password').textContent).toBe(
                 'Ab3dEf7hJk',
@@ -230,7 +251,7 @@ describe('保護者の編集画面', () => {
 
         it('「✓ コピーしました」は3秒で「コピー」に戻る', async () => {
             vi.useFakeTimers();
-            render(<GuardiansEdit guardian={guardian()} />);
+            renderWithReissuedPassword();
 
             await clickCopy('コピー');
             expect(
@@ -249,7 +270,7 @@ describe('保護者の編集画面', () => {
 
         it('3秒の間にもう一度押すと、コピーし直して3秒を数え直す', async () => {
             vi.useFakeTimers();
-            render(<GuardiansEdit guardian={guardian()} />);
+            renderWithReissuedPassword();
 
             await clickCopy('コピー');
             await act(() => vi.advanceTimersByTimeAsync(2000));
@@ -271,7 +292,7 @@ describe('保護者の編集画面', () => {
 
         it('閉じたら、タイマーを止める', async () => {
             vi.useFakeTimers();
-            render(<GuardiansEdit guardian={guardian()} />);
+            renderWithReissuedPassword();
 
             await clickCopy('コピー');
             expect(vi.getTimerCount()).toBeGreaterThan(0);
@@ -303,6 +324,8 @@ describe('保護者の編集画面', () => {
                             issuedPassword: {
                                 kind: 'reissued',
                                 password: 'Xy4zAb7cDe',
+                                member_code: '0001',
+                                name: '佐藤 陽子',
                             },
                         },
                     },

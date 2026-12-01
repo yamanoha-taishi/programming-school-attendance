@@ -6,14 +6,18 @@ import {
     within,
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as InertiaReact from '@inertiajs/react';
 import GuardiansIndex from '@/pages/admin/guardians/index';
-import type { GuardianListItem } from '@/types';
+import type { GuardianListItem, IssuedPassword } from '@/types';
 
-const mocks = vi.hoisted(() => ({ get: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+    get: vi.fn(),
+    flash: {} as { issuedPassword?: IssuedPassword },
+    toastSuccess: vi.fn(),
+}));
 
-// Head は Inertia のアプリの中でしか動かないため、テストでは何も出さないものに置き換える。
+// Head・usePage は Inertia のアプリの中でしか動かないため、テストでは置き換える。
 // 検索で読み直す router.get は、呼ばれたかだけを確かめる
 vi.mock('@inertiajs/react', async (importOriginal) => {
     const original = await importOriginal<typeof InertiaReact>();
@@ -21,9 +25,17 @@ vi.mock('@inertiajs/react', async (importOriginal) => {
     return {
         ...original,
         Head: () => null,
-        router: { ...original.router, get: mocks.get },
+        usePage: () => ({ flash: mocks.flash, props: {} }),
+        router: {
+            ...original.router,
+            get: mocks.get,
+            on: () => () => {},
+        },
     };
 });
+
+// トーストは、出したかだけを確かめる
+vi.mock('sonner', () => ({ toast: { success: mocks.toastSuccess } }));
 
 const guardians: GuardianListItem[] = [
     {
@@ -43,8 +55,54 @@ const guardians: GuardianListItem[] = [
 ];
 
 describe('保護者一覧画面', () => {
+    beforeEach(() => {
+        mocks.flash = {};
+        mocks.toastSuccess.mockClear();
+    });
+
     afterEach(() => {
         cleanup();
+    });
+
+    it('登録の保存後は、一覧の上に初期パスワードのダイアログを出し、閉じたらトーストで知らせる', async () => {
+        const user = userEvent.setup();
+        mocks.flash = {
+            issuedPassword: {
+                kind: 'created',
+                password: 'Ab3dEf7hJk',
+                member_code: '0023',
+                name: '佐藤 陽子',
+            },
+        };
+
+        render(<GuardiansIndex guardians={guardians} total={2} search="" />);
+
+        expect(
+            screen.getByRole('heading', { name: '保護者を登録しました' }),
+        ).toBeTruthy();
+        expect(screen.getByText('佐藤 陽子さん')).toBeTruthy();
+        expect(screen.getByText('0023')).toBeTruthy();
+        expect(screen.getByTestId('issued-password').textContent).toBe(
+            'Ab3dEf7hJk',
+        );
+        // 登録の直後に、もう一度再発行が要るのかと迷わせないよう、再発行のボタンは出さない
+        expect(
+            screen.queryByRole('button', { name: 'パスワードを再発行' }),
+        ).toBeNull();
+        expect(mocks.toastSuccess).not.toHaveBeenCalled();
+
+        await user.click(screen.getByRole('button', { name: '閉じる' }));
+
+        expect(screen.queryByTestId('issued-password')).toBeNull();
+        expect(mocks.toastSuccess).toHaveBeenCalledWith(
+            '佐藤 陽子さんを登録しました',
+        );
+    });
+
+    it('初期パスワードを受け取っていないときは、ダイアログを出さない', () => {
+        render(<GuardiansIndex guardians={guardians} total={2} search="" />);
+
+        expect(screen.queryByTestId('issued-password')).toBeNull();
     });
 
     it('見出しと「戻る」（管理メニューへ）、「＋ 新規登録」を出す', () => {

@@ -189,10 +189,14 @@ class GuardianTest extends TestCase
         $this->assertSame('ヤマダ ハナコ', $guardian->name_kana);
         $this->assertSame('hanako@example.com', $guardian->email);
 
-        // 初期パスワードは一度だけのフラッシュで渡し、データベースにはハッシュだけを残す
-        $response->assertRedirect(route('admin.guardians.edit', $guardian));
+        // 保存したら一覧に戻す（編集画面の「パスワードを再発行」で迷わせないため）。
+        // 初期パスワードは一度だけのフラッシュで渡し、データベースにはハッシュだけを残す。
+        // 一覧の上でダイアログを出すので、誰の会員番号・名前かも一緒に渡す
+        $response->assertRedirect(route('admin.guardians.index'));
         $flash = session('inertia.flash_data');
         $this->assertSame('created', $flash['issuedPassword']['kind']);
+        $this->assertSame('0008', $flash['issuedPassword']['member_code']);
+        $this->assertSame('山田 花子', $flash['issuedPassword']['name']);
         $password = $flash['issuedPassword']['password'];
         $this->assertMatchesRegularExpression('/^[A-Za-z0-9]{10}$/', $password);
         $this->assertNotSame($password, $guardian->password);
@@ -391,9 +395,12 @@ class GuardianTest extends TestCase
 
         $response = $this->actingAs($this->staff, 'staff')->post(route('admin.guardians.reissue-password', $guardian));
 
+        // 再発行のあとは、編集画面のままダイアログを出す
         $response->assertRedirect(route('admin.guardians.edit', $guardian));
         $flash = session('inertia.flash_data');
         $this->assertSame('reissued', $flash['issuedPassword']['kind']);
+        $this->assertSame($guardian->member_code, $flash['issuedPassword']['member_code']);
+        $this->assertSame($guardian->name, $flash['issuedPassword']['name']);
 
         $guardian->refresh();
         $this->assertNotSame($oldHash, $guardian->password);
