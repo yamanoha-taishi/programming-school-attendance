@@ -109,6 +109,32 @@ class GuardianTest extends TestCase
             ->has('guardians', 0));
     }
 
+    public function test_index_search_treats_percent_underscore_and_backslash_as_plain_characters()
+    {
+        $underscore = Guardian::factory()->create(['member_code' => '0001', 'name' => 'A_B', 'name_kana' => null]);
+        Guardian::factory()->create(['member_code' => '0002', 'name' => 'AxB', 'name_kana' => null]);
+        $percent = Guardian::factory()->create(['member_code' => '0003', 'name' => 'C%D', 'name_kana' => null]);
+        Guardian::factory()->create(['member_code' => '0004', 'name' => 'CzD', 'name_kana' => null]);
+        $backslash = Guardian::factory()->create(['member_code' => '0005', 'name' => 'E\\F', 'name_kana' => null]);
+
+        $search = fn (string $q) => $this->actingAs($this->staff, 'staff')
+            ->get(route('admin.guardians.index', ['q' => $q]));
+
+        // 「_」「%」は、何にでも当たる記号ではなく、その文字として比べる（全員は当たらない）
+        $search('_')->assertInertia(fn (Assert $page) => $page
+            ->has('guardians', 1)
+            ->where('guardians.0.id', $underscore->id));
+        $search('A_B')->assertInertia(fn (Assert $page) => $page
+            ->has('guardians', 1)
+            ->where('guardians.0.id', $underscore->id));
+        $search('%')->assertInertia(fn (Assert $page) => $page
+            ->has('guardians', 1)
+            ->where('guardians.0.id', $percent->id));
+        $search('\\')->assertInertia(fn (Assert $page) => $page
+            ->has('guardians', 1)
+            ->where('guardians.0.id', $backslash->id));
+    }
+
     public function test_index_search_ignores_spaces()
     {
         $this->seed([SectionSeeder::class, SchoolClassSeeder::class]);
@@ -190,6 +216,19 @@ class GuardianTest extends TestCase
         $this->actingAs($this->staff, 'staff')->post(route('admin.guardians.store'), ['name' => '山田 花子']);
 
         $this->assertSame('0001', Guardian::where('name', '山田 花子')->value('member_code'));
+    }
+
+    public function test_store_compares_member_codes_as_numbers()
+    {
+        // 4桁の0埋めになっていない番号があっても、数字として一番大きい番号の次を振る
+        // （文字列のまま比べると「9」が「15」より大きくなる）
+        Guardian::factory()->create(['member_code' => '9']);
+        Guardian::factory()->create(['member_code' => '15'])->delete();
+        Guardian::factory()->create(['member_code' => '0012']);
+
+        $this->actingAs($this->staff, 'staff')->post(route('admin.guardians.store'), ['name' => '山田 花子']);
+
+        $this->assertSame('0016', Guardian::where('name', '山田 花子')->value('member_code'));
     }
 
     public function test_store_fails_when_member_codes_run_out()
