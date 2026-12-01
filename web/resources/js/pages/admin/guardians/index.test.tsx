@@ -1,14 +1,29 @@
-import { cleanup, render, screen, within } from '@testing-library/react';
+import {
+    cleanup,
+    render,
+    screen,
+    waitFor,
+    within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as InertiaReact from '@inertiajs/react';
 import GuardiansIndex from '@/pages/admin/guardians/index';
 import type { GuardianListItem } from '@/types';
 
-// Head は Inertia のアプリの中でしか動かないため、テストでは何も出さないものに置き換える
-vi.mock('@inertiajs/react', async (importOriginal) => ({
-    ...(await importOriginal<typeof InertiaReact>()),
-    Head: () => null,
-}));
+const mocks = vi.hoisted(() => ({ get: vi.fn() }));
+
+// Head は Inertia のアプリの中でしか動かないため、テストでは何も出さないものに置き換える。
+// 検索で読み直す router.get は、呼ばれたかだけを確かめる
+vi.mock('@inertiajs/react', async (importOriginal) => {
+    const original = await importOriginal<typeof InertiaReact>();
+
+    return {
+        ...original,
+        Head: () => null,
+        router: { ...original.router, get: mocks.get },
+    };
+});
 
 const guardians: GuardianListItem[] = [
     {
@@ -109,5 +124,54 @@ describe('保護者一覧画面', () => {
 
         expect(screen.getByText('保護者はまだ登録されていません')).toBeTruthy();
         expect(screen.queryByText(/件/)).toBeNull();
+    });
+
+    describe('検索欄に打ったとき', () => {
+        afterEach(() => {
+            mocks.get.mockClear();
+        });
+
+        it('入力が止まってから、?q= を付けて一覧を読み直す', async () => {
+            const user = userEvent.setup();
+            render(
+                <GuardiansIndex guardians={guardians} total={2} search="" />,
+            );
+
+            await user.type(screen.getByRole('searchbox'), 'さとう');
+
+            // 打ち終わった直後は、まだ読み直さない（入力が止まって 300ms たってから）
+            expect(mocks.get).not.toHaveBeenCalled();
+
+            await waitFor(() => expect(mocks.get).toHaveBeenCalledTimes(1));
+            expect(mocks.get).toHaveBeenCalledWith(
+                `/admin/guardians?q=${encodeURIComponent('さとう')}`,
+                {},
+                expect.objectContaining({
+                    preserveState: true,
+                    replace: true,
+                }),
+            );
+        });
+
+        it('検索欄を空にすると、?q= を付けずに読み直す', async () => {
+            const user = userEvent.setup();
+            render(
+                <GuardiansIndex
+                    guardians={guardians}
+                    total={2}
+                    search="佐藤"
+                />,
+            );
+
+            await user.clear(screen.getByRole('searchbox'));
+
+            await waitFor(() =>
+                expect(mocks.get).toHaveBeenCalledWith(
+                    '/admin/guardians',
+                    {},
+                    expect.anything(),
+                ),
+            );
+        });
     });
 });
