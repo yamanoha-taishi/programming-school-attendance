@@ -10,6 +10,9 @@ use App\Support\PersonName;
  *
  * そろえた結果が空になったとき（空白だけを入力したとき）は null にする
  * （名前は「入力してください」のエラーになり、名前カナは未入力として保存する）。
+ *
+ * FormRequest でほかの前処理も要るときは、自分の prepareForValidation() を書き、
+ * その中から normalizePersonName() を呼ぶ（クラスのメソッドがトレイトのものより優先される）。
  */
 trait NormalizesPersonName
 {
