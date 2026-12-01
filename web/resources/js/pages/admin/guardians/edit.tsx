@@ -34,6 +34,7 @@ export default function GuardiansEdit({
     const [processing, setProcessing] = useState(false);
 
     // 再発行した初期パスワード。画面の状態を残して送るので、同じ画面のまま、フラッシュの知らせで受け取る
+    // 見出しが「パスワードを再発行しました」なので、再発行（reissued）のときだけ出す
     // （登録の保存後は一覧に戻るので、この画面では出さない）
     const [issued, setIssued] = useState<IssuedPassword | null>(null);
 
@@ -41,7 +42,7 @@ export default function GuardiansEdit({
         return router.on('flash', (event) => {
             const data = event.detail.flash.issuedPassword;
 
-            if (data) {
+            if (data?.kind === 'reissued') {
                 setIssued(data);
             }
         });

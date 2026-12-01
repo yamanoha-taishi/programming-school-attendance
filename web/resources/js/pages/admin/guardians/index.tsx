@@ -28,10 +28,11 @@ export default function GuardiansIndex({
     const [query, setQuery] = useState(search);
     const timer = useRef<number | undefined>(undefined);
     // 登録の保存後に一覧へ戻ったときに受け取る、発行した初期パスワード。
-    // 一覧は保存のたびに開き直されるので、開いたときのフラッシュから受け取る
+    // 一覧は保存のたびに開き直されるので、開いたときのフラッシュから受け取る。
+    // 見出し・トーストが「登録しました」なので、登録（created）のときだけ出す
     const { flash } = usePage();
     const [issued, setIssued] = useState<IssuedPassword | null>(
-        flash.issuedPassword ?? null,
+        flash.issuedPassword?.kind === 'created' ? flash.issuedPassword : null,
     );
 
     useEffect(() => () => window.clearTimeout(timer.current), []);
