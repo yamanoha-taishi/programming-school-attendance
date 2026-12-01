@@ -25,6 +25,11 @@ class IssueMemberCode
     ];
 
     /**
+     * 会員番号を数字に直す SQL（PostgreSQL・SQLite のどちらでも動く）
+     */
+    private const AS_NUMBER = 'CAST(member_code AS INTEGER)';
+
+    /**
      * @param  class-string<Guardian|Staff>  $modelClass
      */
     public function handle(string $modelClass): string
@@ -38,13 +43,13 @@ class IssueMemberCode
             DB::statement("LOCK TABLE {$table} IN SHARE ROW EXCLUSIVE MODE");
         }
 
+        // member_code は文字列なので、数字に直してから範囲で絞り、一番大きい番号をデータベースで取る。
+        // 4桁の0埋めにそろっている前提には頼らない（文字列のまま比べると「15」が「0100」より大きくなるため）
         $current = $modelClass::withTrashed()
-            ->pluck('member_code')
-            ->map(fn (string $code) => (int) $code)
-            ->filter(fn (int $code) => $code >= $min && $code <= $max)
-            ->max();
+            ->whereRaw(self::AS_NUMBER.' between ? and ?', [$min, $max])
+            ->max(DB::raw(self::AS_NUMBER));
 
-        $next = $current === null ? $min : $current + 1;
+        $next = $current === null ? $min : (int) $current + 1;
 
         if ($next > $max) {
             throw ValidationException::withMessages([
