@@ -1,4 +1,10 @@
-import { act, cleanup, render, screen } from '@testing-library/react';
+import {
+    act,
+    cleanup,
+    fireEvent,
+    render,
+    screen,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as InertiaReact from '@inertiajs/react';
@@ -162,46 +168,123 @@ describe('保護者の編集画面', () => {
         );
     });
 
-    it('発行した初期パスワードを一度だけ見せ、コピーするとボタンの文字が変わる', async () => {
-        const user = userEvent.setup();
-        const writeText = vi.fn().mockResolvedValue(undefined);
-        Object.defineProperty(navigator, 'clipboard', {
-            value: { writeText },
-            configurable: true,
+    describe('初期パスワードのダイアログ', () => {
+        let writeText: ReturnType<typeof vi.fn>;
+
+        beforeEach(() => {
+            writeText = vi.fn().mockResolvedValue(undefined);
+            Object.defineProperty(navigator, 'clipboard', {
+                value: { writeText },
+                configurable: true,
+            });
+            mocks.flash = {
+                issuedPassword: { kind: 'created', password: 'Ab3dEf7hJk' },
+            };
         });
-        mocks.flash = {
-            issuedPassword: { kind: 'created', password: 'Ab3dEf7hJk' },
-        };
 
-        render(<GuardiansEdit guardian={guardian()} />);
+        afterEach(() => {
+            vi.useRealTimers();
+        });
 
-        expect(
-            screen.getByRole('heading', { name: '保護者を登録しました' }),
-        ).toBeTruthy();
-        expect(screen.getByTestId('issued-password').textContent).toBe(
-            'Ab3dEf7hJk',
-        );
-        // 押し間違えで閉じないよう、右上の×は出さない
-        expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+        // コピーのボタンを押す（クリップボードへの書き込みが終わるまで待つ）
+        async function clickCopy(name: string) {
+            await act(async () => {
+                fireEvent.click(screen.getByRole('button', { name }));
+            });
+        }
 
-        await user.click(screen.getByRole('button', { name: 'コピー' }));
+        it('発行した初期パスワードを一度だけ見せ、コピーすると文字を変えて読み上げソフトにも知らせる', async () => {
+            render(<GuardiansEdit guardian={guardian()} />);
 
-        expect(writeText).toHaveBeenCalledWith('Ab3dEf7hJk');
+            expect(
+                screen.getByRole('heading', { name: '保護者を登録しました' }),
+            ).toBeTruthy();
+            expect(screen.getByTestId('issued-password').textContent).toBe(
+                'Ab3dEf7hJk',
+            );
+            // 押し間違えで閉じないよう、右上の×は出さない
+            expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+            // 読み上げソフト向けの知らせの場所は、押す前は空
+            expect(screen.getByRole('status').textContent).toBe('');
 
-        // 閉じるまで「✓ コピーしました」のまま。押せるままで、押せばもう一度コピーできる
-        const copied = screen.getByRole('button', { name: '✓ コピーしました' });
-        expect((copied as HTMLButtonElement).disabled).toBe(false);
+            // userEvent はクリップボードを自分のものに置き換えるので、ここでは fireEvent で押す
+            await clickCopy('コピー');
 
-        await user.click(copied);
+            expect(writeText).toHaveBeenCalledWith('Ab3dEf7hJk');
+            expect(
+                screen.getByRole('button', { name: '✓ コピーしました' }),
+            ).toBeTruthy();
+            expect(screen.getByRole('status').getAttribute('aria-live')).toBe(
+                'polite',
+            );
+            expect(screen.getByRole('status').textContent).toBe(
+                'コピーしました',
+            );
 
-        expect(writeText).toHaveBeenCalledTimes(2);
-        expect(
-            screen.getByRole('button', { name: '✓ コピーしました' }),
-        ).toBeTruthy();
+            await act(async () => {
+                fireEvent.click(screen.getByRole('button', { name: '閉じる' }));
+            });
 
-        await user.click(screen.getByRole('button', { name: '閉じる' }));
+            expect(screen.queryByTestId('issued-password')).toBeNull();
+        });
 
-        expect(screen.queryByTestId('issued-password')).toBeNull();
+        it('「✓ コピーしました」は3秒で「コピー」に戻る', async () => {
+            vi.useFakeTimers();
+            render(<GuardiansEdit guardian={guardian()} />);
+
+            await clickCopy('コピー');
+            expect(
+                screen.getByRole('button', { name: '✓ コピーしました' }),
+            ).toBeTruthy();
+
+            await act(() => vi.advanceTimersByTimeAsync(2999));
+            expect(
+                screen.getByRole('button', { name: '✓ コピーしました' }),
+            ).toBeTruthy();
+
+            await act(() => vi.advanceTimersByTimeAsync(1));
+            expect(screen.getByRole('button', { name: 'コピー' })).toBeTruthy();
+            expect(screen.getByRole('status').textContent).toBe('');
+        });
+
+        it('3秒の間にもう一度押すと、コピーし直して3秒を数え直す', async () => {
+            vi.useFakeTimers();
+            render(<GuardiansEdit guardian={guardian()} />);
+
+            await clickCopy('コピー');
+            await act(() => vi.advanceTimersByTimeAsync(2000));
+
+            // まだ「✓ コピーしました」の間に、もう一度押す（ボタンは押せるまま）
+            await clickCopy('✓ コピーしました');
+            expect(writeText).toHaveBeenCalledTimes(2);
+
+            // 最初に押してから3秒たっても、数え直したのでまだ戻らない
+            await act(() => vi.advanceTimersByTimeAsync(2000));
+            expect(
+                screen.getByRole('button', { name: '✓ コピーしました' }),
+            ).toBeTruthy();
+
+            // 2回目に押してから3秒で戻る
+            await act(() => vi.advanceTimersByTimeAsync(1000));
+            expect(screen.getByRole('button', { name: 'コピー' })).toBeTruthy();
+        });
+
+        it('閉じたら、タイマーを止める', async () => {
+            vi.useFakeTimers();
+            render(<GuardiansEdit guardian={guardian()} />);
+
+            await clickCopy('コピー');
+            expect(vi.getTimerCount()).toBeGreaterThan(0);
+            const before = vi.getTimerCount();
+
+            await act(async () => {
+                fireEvent.click(screen.getByRole('button', { name: '閉じる' }));
+            });
+
+            expect(screen.queryByTestId('issued-password')).toBeNull();
+            // コピーの3秒のタイマーが残っていない
+            expect(vi.getTimerCount()).toBeLessThan(before);
+        });
     });
 
     it('再発行のあと、画面を開き直さずに届いた知らせで初期パスワードのダイアログを出し、入力中の内容は残す', async () => {

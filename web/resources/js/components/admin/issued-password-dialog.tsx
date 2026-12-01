@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -6,6 +6,9 @@ import {
     DialogDescription,
     DialogTitle,
 } from '@/components/ui/dialog';
+
+// 「✓ コピーしました」を出しておく時間（ミリ秒）
+const COPIED_DURATION = 3000;
 
 // 発行した初期パスワードを、一度だけ見せるダイアログ（保護者の登録の保存後・パスワードの再発行のあと）。
 // スタッフの画面でも同じ形にする。押し間違えで閉じないよう、外を押しても・Escでも閉じず、×も出さない
@@ -25,9 +28,23 @@ export default function IssuedPasswordDialog({
     memberCode: string;
     password: string;
 }) {
-    // 一度コピーしたら、ダイアログを閉じるまで「✓ コピーしました」のままにする
-    // （閉じるとこの部品ごと消えるので、次に発行したときは「コピー」に戻る）
+    // コピーしたら「✓ コピーしました」を3秒出し、そのあと「コピー」に戻す
     const [copied, setCopied] = useState(false);
+    const timer = useRef<number | undefined>(undefined);
+
+    function stopTimer() {
+        window.clearTimeout(timer.current);
+        timer.current = undefined;
+    }
+
+    // ダイアログを閉じたとき・この部品が消えるときは、タイマーを止める
+    useEffect(() => {
+        if (!open) {
+            stopTimer();
+        }
+    }, [open]);
+
+    useEffect(() => stopTimer, []);
 
     async function copy() {
         try {
@@ -38,8 +55,19 @@ export default function IssuedPasswordDialog({
         }
 
         // トーストはダイアログの後ろに隠れるので、ボタンの文字を変えて知らせる。
-        // ボタンは押せるままにして、押せばもう一度コピーできる
+        // ボタンは押せるままにして、3秒の間にもう一度押したら、コピーし直して3秒を数え直す
         setCopied(true);
+        stopTimer();
+        timer.current = window.setTimeout(() => {
+            timer.current = undefined;
+            setCopied(false);
+        }, COPIED_DURATION);
+    }
+
+    function close() {
+        stopTimer();
+        setCopied(false);
+        onClose();
     }
 
     return (
@@ -86,6 +114,14 @@ export default function IssuedPasswordDialog({
                         >
                             {copied ? '✓ コピーしました' : 'コピー'}
                         </Button>
+                        {/* ボタンの文字が変わったことを、読み上げソフトにも伝える（画面には出さない） */}
+                        <span
+                            role="status"
+                            aria-live="polite"
+                            className="sr-only"
+                        >
+                            {copied ? 'コピーしました' : ''}
+                        </span>
                     </div>
                 </div>
 
@@ -93,7 +129,7 @@ export default function IssuedPasswordDialog({
                     閉じると、もう表示できません。コピーかメモをしてから閉じてください。
                 </p>
 
-                <Button type="button" onClick={onClose}>
+                <Button type="button" onClick={close}>
                     閉じる
                 </Button>
             </DialogContent>
