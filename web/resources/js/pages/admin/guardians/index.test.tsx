@@ -105,6 +105,24 @@ describe('保護者一覧画面', () => {
         expect(screen.queryByTestId('issued-password')).toBeNull();
     });
 
+    it('再発行の初期パスワードが届いても、一覧では「登録しました」のダイアログを出さない', () => {
+        mocks.flash = {
+            issuedPassword: {
+                kind: 'reissued',
+                password: 'Ab3dEf7hJk',
+                member_code: '0001',
+                name: '佐藤 直子',
+            },
+        };
+
+        render(<GuardiansIndex guardians={guardians} total={2} search="" />);
+
+        expect(screen.queryByTestId('issued-password')).toBeNull();
+        expect(
+            screen.queryByRole('heading', { name: '保護者を登録しました' }),
+        ).toBeNull();
+    });
+
     it('見出しと「戻る」（管理メニューへ）、「＋ 新規登録」を出す', () => {
         render(<GuardiansIndex guardians={guardians} total={2} search="" />);
 

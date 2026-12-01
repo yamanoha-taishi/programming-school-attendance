@@ -12,7 +12,6 @@ import GuardiansEdit from '@/pages/admin/guardians/edit';
 import type { GuardianDetail, IssuedPassword } from '@/types';
 
 const mocks = vi.hoisted(() => ({
-    flash: {} as { issuedPassword?: IssuedPassword },
     post: vi.fn(),
     delete: vi.fn(),
     visit: vi.fn(),
@@ -22,15 +21,15 @@ const mocks = vi.hoisted(() => ({
     }) => void)[],
 }));
 
-// Head・usePage は Inertia のアプリの中でしか動かないため、テストでは置き換える。
-// 送信（router）は、呼ばれたかだけを確かめる
+// Head は Inertia のアプリの中でしか動かないため、テストでは置き換える。
+// 送信（router）は、呼ばれたかだけを確かめる。編集画面は初期パスワードを、
+// 開いたときのフラッシュではなく、フラッシュの知らせ（router.on）だけで受け取る
 vi.mock('@inertiajs/react', async (importOriginal) => {
     const original = await importOriginal<typeof InertiaReact>();
 
     return {
         ...original,
         Head: () => null,
-        usePage: () => ({ flash: mocks.flash, props: {} }),
         router: {
             ...original.router,
             post: mocks.post,
@@ -77,7 +76,6 @@ function guardian(overrides: Partial<GuardianDetail> = {}): GuardianDetail {
 
 describe('保護者の編集画面', () => {
     beforeEach(() => {
-        mocks.flash = {};
         mocks.flashListeners = [];
         mocks.post.mockClear();
         mocks.delete.mockClear();
@@ -351,6 +349,29 @@ describe('保護者の編集画面', () => {
         act(() => {
             for (const listener of mocks.flashListeners) {
                 listener({ detail: { flash: {} } });
+            }
+        });
+
+        expect(screen.queryByTestId('issued-password')).toBeNull();
+    });
+
+    it('登録の初期パスワードが届いても、編集画面では「再発行しました」のダイアログを出さない', () => {
+        render(<GuardiansEdit guardian={guardian()} />);
+
+        act(() => {
+            for (const listener of mocks.flashListeners) {
+                listener({
+                    detail: {
+                        flash: {
+                            issuedPassword: {
+                                kind: 'created',
+                                password: 'Ab3dEf7hJk',
+                                member_code: '0001',
+                                name: '佐藤 陽子',
+                            },
+                        },
+                    },
+                });
             }
         });
 
