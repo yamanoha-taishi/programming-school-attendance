@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Admin\GuardianRequest;
 use App\Models\Guardian;
 use App\Models\Student;
+use App\Support\LikeSearch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -24,11 +25,14 @@ class GuardianController extends Controller
 {
     /**
      * 名前・カナから、半角・全角の空白を除いて比べる SQL。
-     * PostgreSQL・SQLite のどちらでも動く replace を使う
+     * PostgreSQL・SQLite のどちらでも動く replace を使う。
+     * 検索の文字の `%`・`_` をその文字として比べるため、LIKE には ESCAPE を付ける（LikeSearch）
      */
-    private const NAME_LIKE = "replace(replace(name, ' ', ''), '　', '') like ?";
+    private const NAME_LIKE = "replace(replace(name, ' ', ''), '　', '') ".LikeSearch::LIKE;
 
-    private const NAME_KANA_LIKE = "replace(replace(name_kana, ' ', ''), '　', '') like ?";
+    private const NAME_KANA_LIKE = "replace(replace(name_kana, ' ', ''), '　', '') ".LikeSearch::LIKE;
+
+    private const MEMBER_CODE_LIKE = 'member_code '.LikeSearch::LIKE;
 
     public function index(Request $request): Response
     {
@@ -151,12 +155,13 @@ class GuardianController extends Controller
      */
     private function matches(Builder $where, string $keyword): void
     {
-        $like = "%{$keyword}%";
-        $kanaLike = '%'.mb_convert_kana($keyword, 'KVC').'%';
+        // カナに直してからエスケープする（直したあとの文字も、同じようにエスケープされる）
+        $like = LikeSearch::contains($keyword);
+        $kanaLike = LikeSearch::contains(mb_convert_kana($keyword, 'KVC'));
 
         $where->whereRaw(self::NAME_LIKE, [$like])
             ->orWhereRaw(self::NAME_KANA_LIKE, [$kanaLike])
-            ->orWhere('member_code', 'like', $like)
+            ->orWhereRaw(self::MEMBER_CODE_LIKE, [$like])
             ->orWhereHas('students', fn (Builder $students) => $students
                 ->whereRaw(self::NAME_LIKE, [$like])
                 ->orWhereRaw(self::NAME_KANA_LIKE, [$kanaLike]));
