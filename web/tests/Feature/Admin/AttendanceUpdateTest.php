@@ -160,6 +160,31 @@ class AttendanceUpdateTest extends TestCase
         $this->assertDatabaseCount('attendances', 0);
     }
 
+    public function test_student_withdrawn_before_the_lesson_is_rejected()
+    {
+        // 10/2で退会した生徒の、10/3の授業回は記録できない
+        $lesson = $this->createLesson('2026-10-03', 'A1', 'A1');
+        $student = $this->createStudent('A1', 'A1');
+        $student->update(['withdrawn_on' => '2026-10-02']);
+
+        $response = $this->patchAttendance($lesson, $student, ['status' => '欠席', 'makeup_type' => '未定']);
+
+        $response->assertSessionHasErrors(['status' => '退会した生徒には記録できません。']);
+        $this->assertDatabaseCount('attendances', 0);
+    }
+
+    public function test_student_withdrawing_on_the_lesson_day_is_recorded()
+    {
+        // 退会日の当日までは在籍しているので記録できる
+        $lesson = $this->createLesson('2026-10-03', 'A1', 'A1');
+        $student = $this->createStudent('A1', 'A1');
+        $student->update(['withdrawn_on' => '2026-10-03']);
+
+        $this->patchAttendance($lesson, $student, ['status' => '出席'])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseCount('attendances', 1);
+    }
+
     public function test_student_outside_of_leave_is_recorded()
     {
         // 休会が10/2に終わった生徒と、10/4から始まる生徒は、10/3の記録ができる

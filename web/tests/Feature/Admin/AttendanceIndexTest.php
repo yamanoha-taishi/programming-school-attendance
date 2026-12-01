@@ -651,6 +651,27 @@ class AttendanceIndexTest extends TestCase
         );
     }
 
+    public function test_students_withdrawn_before_the_day_are_excluded()
+    {
+        $this->createLesson('2026-10-03', 'A1', 'A1');
+
+        $this->createStudent('A1', 'A1', '年中', 'ア在籍中');
+        // 退会日の当日までは在籍しているので出す
+        $this->createStudent('A1', 'A1', '年中', 'イ退会日が当日')->update(['withdrawn_on' => '2026-10-03']);
+        $this->createStudent('A1', 'A1', '年中', 'ウ退会予定')->update(['withdrawn_on' => '2026-10-31']);
+        // 退会日の次の日からは出さない
+        $this->createStudent('A1', 'A1', '年中', 'エ退会済み')->update(['withdrawn_on' => '2026-10-02']);
+
+        $response = $this->getAttendances('2026-10-03');
+
+        $response->assertInertia(fn ($page) => $page
+            ->has('blocks.0.rows', 3)
+            ->where('blocks.0.rows.0.name', 'ア在籍中')
+            ->where('blocks.0.rows.1.name', 'イ退会日が当日')
+            ->where('blocks.0.rows.2.name', 'ウ退会予定')
+        );
+    }
+
     public function test_students_without_their_class_lesson_on_that_day_are_excluded()
     {
         // 土曜Bの授業回はB1クラスの分しかない日
