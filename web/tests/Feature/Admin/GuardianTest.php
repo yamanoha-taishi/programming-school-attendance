@@ -274,6 +274,36 @@ class GuardianTest extends TestCase
             ->assertSessionHasErrors(['name_kana' => '名前カナは全角カタカナで入力してください。']);
     }
 
+    public function test_store_squishes_spaces_in_name_to_single_half_width_space()
+    {
+        // 全角の空白・続いた空白・前後の空白
+        $this->actingAs($this->staff, 'staff')
+            ->post(route('admin.guardians.store'), ['name' => '　山田　　花子 ', 'name_kana' => ' ヤマダ 　ハナコ　'])
+            ->assertSessionHasNoErrors();
+
+        $guardian = Guardian::where('name', '山田 花子')->firstOrFail();
+        $this->assertSame('ヤマダ ハナコ', $guardian->name_kana);
+
+        // 空白だけのときは、名前は未入力のエラーになり、名前カナは未入力として扱う
+        $this->actingAs($this->staff, 'staff')
+            ->post(route('admin.guardians.store'), ['name' => '　 ', 'name_kana' => '　'])
+            ->assertSessionHasErrors(['name' => '名前を入力してください。'])
+            ->assertSessionDoesntHaveErrors(['name_kana']);
+    }
+
+    public function test_update_squishes_spaces_in_name_to_single_half_width_space()
+    {
+        $guardian = Guardian::factory()->create(['name' => '山田 花子', 'name_kana' => 'ヤマダ ハナコ']);
+
+        $this->actingAs($this->staff, 'staff')
+            ->patch(route('admin.guardians.update', $guardian), ['name' => '山田　　春子　', 'name_kana' => 'やまだ　はるこ'])
+            ->assertSessionHasNoErrors();
+
+        $guardian->refresh();
+        $this->assertSame('山田 春子', $guardian->name);
+        $this->assertSame('ヤマダ ハルコ', $guardian->name_kana);
+    }
+
     public function test_store_rejects_email_used_by_another_active_guardian()
     {
         Guardian::factory()->create(['email' => 'used@example.com']);
