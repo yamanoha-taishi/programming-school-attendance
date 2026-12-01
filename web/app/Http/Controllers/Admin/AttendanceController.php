@@ -47,6 +47,7 @@ class AttendanceController extends Controller
         $students = Student::with('schoolClass')
             ->whereIn('section_id', $lessons->pluck('section_id')->unique())
             ->notOnLeave($date)
+            ->enrolledOn($date)
             ->orderBy('name_kana')
             ->get();
 
@@ -58,10 +59,11 @@ class AttendanceController extends Controller
             ->keyBy(fn (Attendance $attendance) => "{$attendance->student_id}-{$attendance->lesson_id}");
 
         // その日の授業回に、振替・30分前補講で「来る側」の欠席記録（クエリ1回）
-        // 生徒が論理削除されている記録は、生徒の情報を表示できないので除く
+        // 生徒が論理削除されている記録は、生徒の情報を表示できないので除く。
+        // その日にはもう退会している生徒の記録も、所属する生徒と同じく出さない
         $makeupAttendances = Attendance::with(['lesson', 'student.schoolClass', 'makeupStaff' => fn ($query) => $query->withTrashed()])
             ->whereIn('makeup_lesson_id', $lessons->pluck('id'))
-            ->whereHas('student')
+            ->whereHas('student', fn (Builder $query) => $query->enrolledOn($date))
             ->get();
 
         $makeupCandidates = $this->makeupCandidates($lessons, $date);
@@ -160,6 +162,13 @@ class AttendanceController extends Controller
             ]);
         }
 
+        // 退会日を過ぎた生徒も一覧に出さないので、記録を受け付けない
+        if (! $student->isEnrolledOn($lesson->date->toDateString())) {
+            throw ValidationException::withMessages([
+                'status' => '退会した生徒には記録できません。',
+            ]);
+        }
+
         // まだ来ていない授業回には、出席は記録できない（欠席と補講予定は、事前に登録できる）
         if ($validated['status'] === '出席' && $lesson->date->isAfter(Carbon::today())) {
             throw ValidationException::withMessages([
@@ -236,6 +245,13 @@ class AttendanceController extends Controller
         $makeupLesson = $attendance->makeupLesson;
         if ($makeupLesson === null) {
             abort(404);
+        }
+
+        // 補講の日にはもう退会している生徒は、一覧に出さないので、記録も受け付けない
+        if ($attendance->student?->isEnrolledOn($makeupLesson->date->toDateString()) === false) {
+            throw ValidationException::withMessages([
+                'makeup_status' => '退会した生徒には記録できません。',
+            ]);
         }
 
         /** @var Staff $staff */
