@@ -1,3 +1,4 @@
+import { router as coreRouter } from '@inertiajs/core';
 import {
     act,
     cleanup,
@@ -68,6 +69,8 @@ function guardian(overrides: Partial<GuardianDetail> = {}): GuardianDetail {
                 name: '佐藤 はると',
                 school_class: '基礎クラス1組',
                 grade: '小4',
+                withdrawn_on: null,
+                withdrawn: false,
             },
         ],
         ...overrides,
@@ -80,6 +83,14 @@ describe('保護者の編集画面', () => {
         mocks.post.mockClear();
         mocks.delete.mockClear();
         mocks.visit.mockClear();
+        // テストは1つの作業用スレッドで続けて動かす（vitest.config.ts の isolate: false）。
+        // 未保存の確認（guardian-form.tsx）がほかのテストのファイルで先に読み込まれていると、
+        // ここで置き換えた router ではなく、Inertia の本物の router を使うので、そちらの visit も受け止める
+        vi.spyOn(coreRouter, 'visit').mockImplementation(mocks.visit);
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
     });
 
     afterEach(() => {
@@ -96,8 +107,40 @@ describe('保護者の編集画面', () => {
         expect(info.textContent).toContain('会員番号 0001');
         expect(info.textContent).toContain('佐藤 はると');
         expect(info.textContent).toContain('基礎クラス1組・小4');
-        // 生徒の編集画面ができるまでは、押せない行にする
-        expect(screen.queryByRole('link', { name: /佐藤 はると/ })).toBeNull();
+        // 生徒の行は、生徒の編集画面へ進む（戻ったときにこの画面へ戻れるよう from=guardian を付ける）
+        expect(
+            screen
+                .getByRole('link', { name: /佐藤 はると/ })
+                .getAttribute('href'),
+        ).toBe('/admin/students/10/edit?from=guardian');
+    });
+
+    it('退会した生徒には「退会」のバッジを付け、「＋ 生徒を追加」でこの保護者を選んだ登録画面へ進む', () => {
+        render(
+            <GuardiansEdit
+                guardian={guardian({
+                    students: [
+                        {
+                            id: 11,
+                            name: '佐藤 あかり',
+                            school_class: '応用クラス1組',
+                            grade: '小5',
+                            withdrawn_on: '2026-09-30',
+                            withdrawn: true,
+                        },
+                    ],
+                })}
+            />,
+        );
+
+        const row = screen.getByRole('link', { name: /佐藤 あかり/ });
+
+        expect(row.textContent).toContain('退会');
+        expect(
+            screen
+                .getByRole('link', { name: '生徒を追加' })
+                .getAttribute('href'),
+        ).toBe('/admin/students/create?guardian=1&from=guardian');
     });
 
     it('名前に「必須」、カナ・メールアドレスに「（任意）」を付ける', () => {
@@ -108,7 +151,7 @@ describe('保護者の編集画面', () => {
         expect(screen.getByLabelText('メールアドレス（任意）')).toBeTruthy();
     });
 
-    it('生徒がいる保護者は、削除の代わりに先に生徒を削除するよう出す', () => {
+    it('生徒（退会した生徒を含む）がいる保護者は、削除の代わりに削除できないことを出す', () => {
         render(<GuardiansEdit guardian={guardian()} />);
 
         expect(
@@ -116,7 +159,7 @@ describe('保護者の編集画面', () => {
         ).toBeNull();
         expect(
             screen.getByText(
-                '生徒がいる保護者は削除できません。先に生徒を削除してください。',
+                '生徒（退会した生徒を含む）がいる保護者は削除できません。',
             ),
         ).toBeTruthy();
     });

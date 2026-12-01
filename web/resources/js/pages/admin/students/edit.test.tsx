@@ -1,0 +1,318 @@
+import { router } from '@inertiajs/core';
+import { cleanup, render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type * as InertiaReact from '@inertiajs/react';
+import StudentsCreate from '@/pages/admin/students/create';
+import StudentsEdit from '@/pages/admin/students/edit';
+import type { StudentDetail, StudentFormOptions } from '@/types';
+
+// Head は Inertia のアプリの中でしか動かないため、テストでは置き換える
+vi.mock('@inertiajs/react', async (importOriginal) => {
+    const original = await importOriginal<typeof InertiaReact>();
+
+    return { ...original, Head: () => null };
+});
+
+const TODAY = '2026-12-02';
+
+const options: StudentFormOptions = {
+    guardians: [
+        {
+            id: 1,
+            member_code: '0001',
+            name: '佐藤 陽子',
+            name_kana: 'サトウ ヨウコ',
+            students: ['佐藤 はると'],
+        },
+        {
+            id: 2,
+            member_code: '0002',
+            name: '鈴木 大輔',
+            name_kana: 'スズキ ダイスケ',
+            students: [],
+        },
+    ],
+    schoolClasses: [
+        {
+            id: 1,
+            display_name: '基礎クラス1組',
+            sections: [
+                {
+                    id: 3,
+                    weekday: '火',
+                    start_time: '15:00',
+                    end_time: '16:00',
+                    count: 6,
+                },
+                {
+                    id: 8,
+                    weekday: '金',
+                    start_time: '15:00',
+                    end_time: '16:00',
+                    count: 6,
+                },
+                {
+                    id: 11,
+                    weekday: '土',
+                    start_time: '10:00',
+                    end_time: '11:00',
+                    count: 4,
+                },
+            ],
+        },
+        {
+            id: 2,
+            display_name: '基礎クラス2組',
+            sections: [
+                {
+                    id: 1,
+                    weekday: '月',
+                    start_time: '15:00',
+                    end_time: '16:00',
+                    count: 2,
+                },
+            ],
+        },
+    ],
+    grades: ['年中', '年長', '小1', '小2'],
+    capacity: 6,
+    leaveFromMonths: ['2026-11', '2026-12', '2027-01'],
+    leaveUntilMonths: ['2026-11', '2026-12', '2027-01'],
+};
+
+function student(overrides: Partial<StudentDetail> = {}): StudentDetail {
+    return {
+        id: 10,
+        name: '佐藤 はると',
+        name_kana: 'サトウ ハルト',
+        grade: '小2',
+        gender: null,
+        guardian_id: 1,
+        school_class_id: 1,
+        section_id: 3,
+        note: null,
+        leave_from: null,
+        leave_until: null,
+        withdrawn_on: null,
+        withdrawn: false,
+        ...overrides,
+    };
+}
+
+function renderEdit(
+    detail: StudentDetail = student(),
+    props: { upcomingAttendanceCount?: number; from?: 'guardian' | null } = {},
+) {
+    return render(
+        <StudentsEdit
+            {...options}
+            student={detail}
+            upcomingAttendanceCount={props.upcomingAttendanceCount ?? 0}
+            from={props.from ?? null}
+            withdrawalMonthEnds={['2026-11-30', '2026-12-31', '2027-01-31']}
+            withdrawalRange={['2026-11-30', '2027-01-31']}
+            today={TODAY}
+        />,
+    );
+}
+
+describe('生徒の編集画面', () => {
+    beforeEach(() => {
+        vi.spyOn(router, 'patch').mockImplementation(() => {});
+        vi.spyOn(router, 'post').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+        cleanup();
+        vi.restoreAllMocks();
+    });
+
+    it('見出しで「基本情報」「授業」「保護者」「休会」「退会」に区切る', () => {
+        renderEdit();
+
+        for (const title of ['基本情報', '授業', '保護者', '休会', '退会']) {
+            expect(screen.getByRole('heading', { name: title })).toBeTruthy();
+        }
+
+        expect(
+            screen.getByRole('button', { name: 'この生徒を削除' }),
+        ).toBeTruthy();
+    });
+
+    it('曜日・時間に人数を出し、満員の回は選べない。今の回は、満員でも自分を数えて選んだまま', () => {
+        renderEdit();
+
+        const group = screen.getByRole('radiogroup', { name: '曜日・時間' });
+        const tuesday = within(group).getByRole('radio', { name: /火曜/ });
+        const friday = within(group).getByRole('radio', { name: /金曜/ });
+        const saturday = within(group).getByRole('radio', { name: /土曜/ });
+
+        expect((tuesday as HTMLInputElement).checked).toBe(true);
+        expect((tuesday as HTMLInputElement).disabled).toBe(false);
+        expect(tuesday.closest('label')?.textContent).toContain('6/6名');
+        expect((friday as HTMLInputElement).disabled).toBe(true);
+        expect(friday.closest('label')?.textContent).toContain('満員');
+        expect(saturday.closest('label')?.textContent).toContain('4/6名');
+    });
+
+    it('曜日・時間を変えたとき、これからの記録があればお知らせを出す', async () => {
+        const user = userEvent.setup();
+        renderEdit(student(), { upcomingAttendanceCount: 1 });
+
+        expect(screen.queryByText(/これからの欠席連絡など/)).toBeNull();
+
+        await user.click(screen.getByRole('radio', { name: /土曜/ }));
+
+        expect(
+            screen.getByText(
+                '今の曜日・時間に、これからの欠席連絡などが1件あります。変えると出席記録・一覧に出なくなります。',
+            ),
+        ).toBeTruthy();
+    });
+
+    it('保護者はシートで探して選び直せる', async () => {
+        const user = userEvent.setup();
+        renderEdit();
+
+        expect(screen.getByText('佐藤 陽子')).toBeTruthy();
+
+        await user.click(screen.getByRole('button', { name: '保護者を変更' }));
+        await user.type(
+            screen.getByRole('searchbox', { name: '保護者を検索' }),
+            'すずき',
+        );
+
+        expect(screen.getByText('該当 1件／全2件')).toBeTruthy();
+
+        await user.click(screen.getByRole('button', { name: /鈴木 大輔/ }));
+
+        expect(
+            screen.queryByRole('searchbox', { name: '保護者を検索' }),
+        ).toBeNull();
+        expect(screen.getByText('鈴木 大輔')).toBeTruthy();
+        expect(screen.getByText('0002')).toBeTruthy();
+    });
+
+    it('保存すると、保護者の編集画面から来たときは from=guardian を付けて送る', async () => {
+        const user = userEvent.setup();
+        renderEdit(student(), { from: 'guardian' });
+
+        expect(
+            screen.getByRole('link', { name: '戻る' }).getAttribute('href'),
+        ).toBe('/admin/guardians/1/edit');
+
+        await user.click(screen.getByRole('button', { name: '保存' }));
+
+        expect(router.patch).toHaveBeenCalledWith(
+            '/admin/students/10?from=guardian',
+            expect.objectContaining({ section_id: 3, withdrawn_on: '' }),
+            expect.anything(),
+        );
+    });
+
+    it('保存した退会日が月の途中なら、「日付を指定する」でカレンダーに出す', () => {
+        renderEdit(student({ withdrawn_on: '2026-12-15' }));
+
+        expect(
+            screen.getByRole('combobox', { name: /退会日/ }).textContent,
+        ).toContain('日付を指定する');
+        expect(
+            screen
+                .getByRole('button', { name: '12月15日' })
+                .getAttribute('aria-pressed'),
+        ).toBe('true');
+    });
+
+    it('退会した生徒は、上にお知らせと［再入会する］を出し、授業・休会・退会のまとまりは出さない', async () => {
+        const user = userEvent.setup();
+        renderEdit(student({ withdrawn_on: '2026-09-30', withdrawn: true }));
+
+        expect(screen.getByText('2026年9月30日で退会しました。')).toBeTruthy();
+        expect(screen.queryByRole('heading', { name: '授業' })).toBeNull();
+        expect(screen.queryByRole('heading', { name: '休会' })).toBeNull();
+        expect(screen.queryByRole('heading', { name: '退会' })).toBeNull();
+        expect(
+            screen.getByRole('link', { name: '戻る' }).getAttribute('href'),
+        ).toBe('/admin/students?status=withdrawn');
+
+        await user.click(screen.getByRole('button', { name: '再入会する' }));
+
+        const dialog = screen.getByRole('dialog', { name: '再入会しますか？' });
+
+        expect(dialog.textContent).toContain(
+            '佐藤 はるとさん（2026年9月30日で退会）',
+        );
+
+        // 退会した生徒は数に入っていないので、満員の回は今の回でも選べない
+        await user.click(within(dialog).getByRole('radio', { name: /土曜/ }));
+        await user.click(
+            within(dialog).getByRole('button', { name: '再入会する' }),
+        );
+
+        expect(router.patch).toHaveBeenCalledWith(
+            '/admin/students/10/rejoin',
+            { grade: '小2', school_class_id: 1, section_id: 11 },
+            expect.anything(),
+        );
+    });
+
+    it('退会した生徒を保存するときは、授業・休会・退会日を送らない', async () => {
+        const user = userEvent.setup();
+        renderEdit(student({ withdrawn_on: '2026-09-30', withdrawn: true }));
+
+        await user.click(screen.getByRole('button', { name: '保存' }));
+
+        const data = vi.mocked(router.patch).mock.calls[0][1] as Record<
+            string,
+            unknown
+        >;
+
+        expect(data).not.toHaveProperty('section_id');
+        expect(data).not.toHaveProperty('leave_from');
+        expect(data).not.toHaveProperty('withdrawn_on');
+        expect(data).toHaveProperty('name', '佐藤 はると');
+    });
+});
+
+describe('生徒の登録画面', () => {
+    beforeEach(() => {
+        vi.spyOn(router, 'post').mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+        cleanup();
+        vi.restoreAllMocks();
+    });
+
+    it('退会・削除を出さず、授業クラスを選ぶまでは曜日・時間を出さない', () => {
+        render(<StudentsCreate {...options} guardianId={null} from={null} />);
+
+        expect(screen.queryByRole('heading', { name: '退会' })).toBeNull();
+        expect(
+            screen.queryByRole('button', { name: 'この生徒を削除' }),
+        ).toBeNull();
+        expect(screen.getByText('授業クラスを選ぶと表示されます')).toBeTruthy();
+        expect(
+            screen.getByRole('button', { name: '保護者を選ぶ' }),
+        ).toBeTruthy();
+    });
+
+    it('保護者の編集画面から来たときは、その保護者を選んだ状態で始め、退会日を送らずに from=guardian で保存する', async () => {
+        const user = userEvent.setup();
+        render(<StudentsCreate {...options} guardianId={2} from="guardian" />);
+
+        expect(screen.getByText('鈴木 大輔')).toBeTruthy();
+        expect(
+            screen.getByRole('link', { name: '戻る' }).getAttribute('href'),
+        ).toBe('/admin/guardians/2/edit');
+
+        await user.click(screen.getByRole('button', { name: '保存' }));
+
+        const [url, data] = vi.mocked(router.post).mock.calls[0];
+
+        expect(url).toBe('/admin/students?from=guardian');
+        expect(data).toHaveProperty('guardian_id', 2);
+        expect(data).not.toHaveProperty('withdrawn_on');
+    });
+});

@@ -151,6 +151,7 @@ class AdminAuthorizationTest extends TestCase
             'students.edit' => ['get', 'admin.students.edit', 'student'],
             'students.update' => ['patch', 'admin.students.update', 'student'],
             'students.destroy' => ['delete', 'admin.students.destroy', 'student'],
+            'students.rejoin' => ['patch', 'admin.students.rejoin', 'student'],
 
             'staff.index' => ['get', 'admin.staff.index', null],
             'staff.create' => ['get', 'admin.staff.create', null],
