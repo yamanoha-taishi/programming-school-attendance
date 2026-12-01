@@ -137,7 +137,8 @@ describe('保護者の編集画面', () => {
         expect(mocks.post).toHaveBeenCalledWith(
             '/admin/guardians/1/reissue-password',
             {},
-            expect.anything(),
+            // 入力中の基本情報を消さないよう、画面の状態を残して送る
+            expect.objectContaining({ preserveState: true }),
         );
     });
 

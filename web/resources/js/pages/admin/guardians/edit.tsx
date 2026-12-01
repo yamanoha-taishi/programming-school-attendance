@@ -60,6 +60,8 @@ export default function GuardiansEdit({
             {},
             {
                 preserveScroll: true,
+                // 基本情報を書き換えて保存していないときも、入力中の内容を消さない
+                preserveState: true,
                 onStart: () => setProcessing(true),
                 onFinish: () => {
                     setProcessing(false);
