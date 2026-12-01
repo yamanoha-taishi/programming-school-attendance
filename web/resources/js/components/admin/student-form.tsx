@@ -1,0 +1,526 @@
+import { Link } from '@inertiajs/react';
+import type { InertiaFormProps } from '@inertiajs/react';
+import { Info } from 'lucide-react';
+import { useState } from 'react';
+import type { FormEvent, MouseEvent, ReactNode } from 'react';
+import DayCalendar from '@/components/admin/day-calendar';
+import GuardianPicker from '@/components/admin/guardian-picker';
+import SectionPicker from '@/components/admin/section-picker';
+import FieldLabel from '@/components/field-label';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectSeparator,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import {
+    GENDER_OPTIONS,
+    formatMonth,
+    formatWithdrawalDate,
+} from '@/lib/student';
+import type { StudentFormData, StudentFormOptions } from '@/types';
+
+// select の「未設定」の値（Radix の Select は空の文字を選択肢の値にできないため）
+const NONE = 'none';
+// 退会日の「日付を指定する」の値
+const CUSTOM = 'custom';
+
+// 退会日の選び方（編集で、在籍中の生徒のときだけ）
+export type WithdrawalOptions = {
+    // 月末の選択肢（"2026-12-31" の形）
+    monthEnds: string[];
+    // 「日付を指定する」で選べる範囲（先月末〜1年先の月末）
+    range: [string, string];
+    today: string;
+};
+
+/**
+ * 生徒の登録・編集の入力欄と、［キャンセル］［保存］。
+ * 見出しと線で「基本情報」「授業」「保護者」「休会」「退会」に区切る（デザイントークン定義書「生徒の登録・編集画面の並び」）。
+ * 退会した生徒の編集（withdrawn）では、「授業」「休会」「退会」を出さない（再入会で選び直す）
+ */
+export default function StudentForm({
+    form,
+    options,
+    onSubmit,
+    cancelHref,
+    onCancelClick,
+    withdrawal = null,
+    withdrawn = false,
+    original = null,
+    upcomingAttendanceCount = 0,
+}: {
+    form: InertiaFormProps<StudentFormData>;
+    options: StudentFormOptions;
+    onSubmit: () => void;
+    cancelHref: string;
+    onCancelClick: (event: MouseEvent) => void;
+    // 渡したときだけ「退会」のまとまりを出す（編集で、在籍中の生徒）
+    withdrawal?: WithdrawalOptions | null;
+    withdrawn?: boolean;
+    // 編集する前の授業クラス・曜日・時間（編集のときだけ）
+    original?: { schoolClassId: number; sectionId: number } | null;
+    // その生徒の、今日以降の出席記録の件数（編集のときだけ）
+    upcomingAttendanceCount?: number;
+}) {
+    const { data, setData, errors } = form;
+    const messages = Object.values(errors).filter(
+        (message): message is string => Boolean(message),
+    );
+
+    const schoolClass = options.schoolClasses.find(
+        (item) => item.id === data.school_class_id,
+    );
+
+    // 授業を変えたとき、消えずに残る記録があることを知らせる（保存は止めない）
+    const placementChanged =
+        original !== null &&
+        (data.school_class_id !== original.schoolClassId ||
+            data.section_id !== original.sectionId);
+
+    function submit(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        onSubmit();
+    }
+
+    function changeSchoolClass(value: string) {
+        const id = Number(value);
+        const next = options.schoolClasses.find((item) => item.id === id);
+
+        // 応用クラスどうし（同じ「B」の回）なら、選んだ曜日・時間をそのまま使う
+        const keepSection = next?.sections.some(
+            (section) => section.id === data.section_id,
+        );
+
+        setData((current) => ({
+            ...current,
+            school_class_id: id,
+            section_id: keepSection ? current.section_id : null,
+        }));
+    }
+
+    return (
+        <form onSubmit={submit} noValidate className="grid gap-6">
+            {messages.length > 0 && (
+                <div
+                    role="alert"
+                    className="rounded-lg border border-status-absent bg-status-absent-bg px-3 py-2.5 text-sm text-status-absent-text"
+                >
+                    {messages.map((message) => (
+                        <p key={message}>{message}</p>
+                    ))}
+                </div>
+            )}
+
+            <FormSection id="basic" title="基本情報" first>
+                <div className="grid gap-2">
+                    <FieldLabel htmlFor="name" required>
+                        名前
+                    </FieldLabel>
+                    <Input
+                        id="name"
+                        name="name"
+                        value={data.name}
+                        onChange={(event) =>
+                            setData('name', event.target.value)
+                        }
+                        autoComplete="off"
+                        placeholder="例：佐藤 はると"
+                        aria-invalid={errors.name ? true : undefined}
+                    />
+                </div>
+
+                <div className="grid gap-2">
+                    <FieldLabel htmlFor="name_kana" required>
+                        名前カナ
+                    </FieldLabel>
+                    <Input
+                        id="name_kana"
+                        name="name_kana"
+                        value={data.name_kana}
+                        onChange={(event) =>
+                            setData('name_kana', event.target.value)
+                        }
+                        autoComplete="off"
+                        placeholder="例：サトウ ハルト"
+                        aria-invalid={errors.name_kana ? true : undefined}
+                    />
+                </div>
+
+                {/* 学年と性別は横に並べる */}
+                <div className="grid grid-cols-2 gap-3">
+                    <div className="grid gap-2">
+                        <FieldLabel htmlFor="grade" required>
+                            学年
+                        </FieldLabel>
+                        <Select
+                            value={data.grade}
+                            onValueChange={(value) => setData('grade', value)}
+                        >
+                            <SelectTrigger
+                                id="grade"
+                                className="w-full"
+                                aria-invalid={errors.grade ? true : undefined}
+                            >
+                                <SelectValue placeholder="選んでください" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {options.grades.map((grade) => (
+                                    <SelectItem key={grade} value={grade}>
+                                        {grade}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <div className="grid gap-2">
+                        <FieldLabel htmlFor="gender">性別</FieldLabel>
+                        <Select
+                            value={data.gender === '' ? NONE : data.gender}
+                            onValueChange={(value) =>
+                                setData('gender', value === NONE ? '' : value)
+                            }
+                        >
+                            <SelectTrigger
+                                id="gender"
+                                className="w-full data-[unset]:text-text-faint"
+                                data-unset={data.gender === '' || undefined}
+                            >
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value={NONE}>未設定</SelectItem>
+                                {GENDER_OPTIONS.map((gender) => (
+                                    <SelectItem
+                                        key={gender.value}
+                                        value={gender.value}
+                                    >
+                                        {gender.label}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+                </div>
+
+                <div className="grid gap-2">
+                    <FieldLabel htmlFor="note">特記事項</FieldLabel>
+                    <Textarea
+                        id="note"
+                        name="note"
+                        value={data.note}
+                        onChange={(event) =>
+                            setData('note', event.target.value)
+                        }
+                        maxLength={1000}
+                        aria-invalid={errors.note ? true : undefined}
+                    />
+                </div>
+            </FormSection>
+
+            {!withdrawn && (
+                <FormSection id="placement" title="授業">
+                    <div className="grid gap-2">
+                        <FieldLabel htmlFor="school_class_id" required>
+                            授業クラス
+                        </FieldLabel>
+                        <Select
+                            value={
+                                data.school_class_id === null
+                                    ? ''
+                                    : String(data.school_class_id)
+                            }
+                            onValueChange={changeSchoolClass}
+                        >
+                            <SelectTrigger
+                                id="school_class_id"
+                                className="w-full"
+                                aria-invalid={
+                                    errors.school_class_id ? true : undefined
+                                }
+                            >
+                                <SelectValue placeholder="選んでください" />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {options.schoolClasses.map((item) => (
+                                    <SelectItem
+                                        key={item.id}
+                                        value={String(item.id)}
+                                    >
+                                        {item.display_name}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
+
+                    <div className="grid gap-2">
+                        <FieldLabel htmlFor="section_id" required>
+                            曜日・時間
+                        </FieldLabel>
+                        <SectionPicker
+                            name="section_id"
+                            sections={schoolClass?.sections ?? null}
+                            value={data.section_id}
+                            onChange={(id) => setData('section_id', id)}
+                            capacity={options.capacity}
+                            ownSectionId={original?.sectionId ?? null}
+                            invalid={Boolean(errors.section_id)}
+                        />
+                        {placementChanged && upcomingAttendanceCount > 0 && (
+                            <Notice>
+                                今の曜日・時間に、これからの欠席連絡などが
+                                {upcomingAttendanceCount}
+                                件あります。変えると出席記録・一覧に出なくなります。
+                            </Notice>
+                        )}
+                    </div>
+                </FormSection>
+            )}
+
+            <FormSection id="guardian" title="保護者">
+                <GuardianPicker
+                    guardians={options.guardians}
+                    value={data.guardian_id}
+                    onChange={(id) => setData('guardian_id', id)}
+                />
+            </FormSection>
+
+            {!withdrawn && (
+                <FormSection id="leave" title="休会">
+                    <div className="grid grid-cols-2 gap-3">
+                        <MonthSelect
+                            id="leave_from"
+                            label="開始月"
+                            months={options.leaveFromMonths}
+                            value={data.leave_from}
+                            onChange={(value) => setData('leave_from', value)}
+                            invalid={Boolean(errors.leave_from)}
+                        />
+                        <MonthSelect
+                            id="leave_until"
+                            label="終了月"
+                            months={options.leaveUntilMonths}
+                            value={data.leave_until}
+                            onChange={(value) => setData('leave_until', value)}
+                            invalid={Boolean(errors.leave_until)}
+                        />
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                        開始月だけ入力すると、終了月が決まるまで休会が続きます。
+                    </p>
+                </FormSection>
+            )}
+
+            {!withdrawn && withdrawal !== null && (
+                <FormSection id="withdrawal" title="退会">
+                    <WithdrawalField
+                        value={data.withdrawn_on}
+                        onChange={(value) => setData('withdrawn_on', value)}
+                        options={withdrawal}
+                        invalid={Boolean(errors.withdrawn_on)}
+                        upcomingAttendanceCount={upcomingAttendanceCount}
+                    />
+                </FormSection>
+            )}
+
+            <div className="flex gap-2">
+                <Button asChild variant="outline">
+                    <Link href={cancelHref} onClick={onCancelClick}>
+                        キャンセル
+                    </Link>
+                </Button>
+                <Button
+                    type="submit"
+                    className="flex-1"
+                    disabled={form.processing}
+                >
+                    保存
+                </Button>
+            </div>
+        </form>
+    );
+}
+
+// 見出し（14px・700）と線で区切ったまとまり
+function FormSection({
+    id,
+    title,
+    first = false,
+    children,
+}: {
+    id: string;
+    title: string;
+    first?: boolean;
+    children: ReactNode;
+}) {
+    return (
+        <section
+            aria-labelledby={`${id}-heading`}
+            className={
+                first ? 'grid gap-4' : 'grid gap-4 border-t border-border pt-5'
+            }
+        >
+            <h2
+                id={`${id}-heading`}
+                className="text-sm font-bold text-muted-foreground"
+            >
+                {title}
+            </h2>
+            {children}
+        </section>
+    );
+}
+
+// お知らせ（灰色の背景＋ⓘ）
+export function Notice({ children }: { children: ReactNode }) {
+    return (
+        <p className="flex items-start gap-1.5 rounded-lg bg-muted px-3 py-2 text-sm text-foreground">
+            <Info className="mt-0.5 size-4 shrink-0" />
+            <span>{children}</span>
+        </p>
+    );
+}
+
+// 休会の月を選ぶ（任意。先頭に「未設定」）
+function MonthSelect({
+    id,
+    label,
+    months,
+    value,
+    onChange,
+    invalid,
+}: {
+    id: string;
+    label: string;
+    months: string[];
+    value: string;
+    onChange: (value: string) => void;
+    invalid: boolean;
+}) {
+    return (
+        <div className="grid gap-2">
+            <FieldLabel htmlFor={id}>{label}</FieldLabel>
+            <Select
+                value={value === '' ? NONE : value}
+                onValueChange={(next) => onChange(next === NONE ? '' : next)}
+            >
+                <SelectTrigger
+                    id={id}
+                    className="w-full data-[unset]:text-text-faint"
+                    data-unset={value === '' || undefined}
+                    aria-invalid={invalid || undefined}
+                >
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value={NONE}>未設定</SelectItem>
+                    {months.map((month) => (
+                        <SelectItem key={month} value={month}>
+                            {formatMonth(month)}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        </div>
+    );
+}
+
+// 退会日。ふだんは月末を選び、月の途中は「日付を指定する」でカレンダーから選ぶ
+function WithdrawalField({
+    value,
+    onChange,
+    options,
+    invalid,
+    upcomingAttendanceCount,
+}: {
+    value: string;
+    onChange: (value: string) => void;
+    options: WithdrawalOptions;
+    invalid: boolean;
+    upcomingAttendanceCount: number;
+}) {
+    const isListed = value === '' || options.monthEnds.includes(value);
+    // 「日付を指定する」を選んでいるか。保存した日が月末でなければ、開いたときから指定にする
+    const [custom, setCustom] = useState(!isListed);
+    const [initial] = useState(value);
+    const selectValue = custom ? CUSTOM : value === '' ? NONE : value;
+
+    return (
+        <div className="grid gap-2">
+            <FieldLabel htmlFor="withdrawn_on">退会日</FieldLabel>
+            <Select
+                value={selectValue}
+                onValueChange={(next) => {
+                    if (next === CUSTOM) {
+                        setCustom(true);
+                        // 選び直すまでは、今の日付のまま（月末から指定に変えたときは空にする）
+                        onChange(isListed ? '' : value);
+
+                        return;
+                    }
+
+                    setCustom(false);
+                    onChange(next === NONE ? '' : next);
+                }}
+            >
+                <SelectTrigger
+                    id="withdrawn_on"
+                    className="w-full data-[unset]:text-text-faint"
+                    data-unset={selectValue === NONE || undefined}
+                    aria-invalid={invalid || undefined}
+                >
+                    <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value={NONE}>未設定</SelectItem>
+                    {options.monthEnds.map((date) => (
+                        <SelectItem key={date} value={date}>
+                            {formatWithdrawalDate(date)}
+                        </SelectItem>
+                    ))}
+                    <SelectSeparator />
+                    <SelectItem value={CUSTOM}>日付を指定する</SelectItem>
+                </SelectContent>
+            </Select>
+
+            {custom && (
+                <>
+                    <p className="text-sm">
+                        {value === ''
+                            ? '日付を選んでください'
+                            : `${formatWithdrawalDate(value)}`}
+                    </p>
+                    <DayCalendar
+                        label="退会日を選ぶ"
+                        value={value}
+                        onSelect={onChange}
+                        today={options.today}
+                        min={options.range[0]}
+                        max={options.range[1]}
+                    />
+                </>
+            )}
+
+            <p className="text-sm text-muted-foreground">
+                この日まで在籍し、次の日から出席記録・一覧に出なくなります。
+            </p>
+
+            {value !== '' &&
+                value !== initial &&
+                value < options.today &&
+                upcomingAttendanceCount > 0 && (
+                    <Notice>
+                        今の曜日・時間に、これからの欠席連絡などが
+                        {upcomingAttendanceCount}
+                        件あります。変えると出席記録・一覧に出なくなります。
+                    </Notice>
+                )}
+        </div>
+    );
+}

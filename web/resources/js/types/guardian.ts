@@ -20,6 +20,10 @@ export type GuardianDetail = {
         name: string;
         school_class: string | null;
         grade: string;
+        // 退会日（"2026-09-30"）。退会していなければ null
+        withdrawn_on: string | null;
+        // 退会日が今日より前か（「退会」のバッジを出す）
+        withdrawn: boolean;
     }[];
 };
 
