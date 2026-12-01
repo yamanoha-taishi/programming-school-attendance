@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { act, cleanup, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as InertiaReact from '@inertiajs/react';
@@ -10,6 +10,10 @@ const mocks = vi.hoisted(() => ({
     post: vi.fn(),
     delete: vi.fn(),
     visit: vi.fn(),
+    // router.on('flash', …) で登録された受け取り方。テストから知らせを送るために取っておく
+    flashListeners: [] as ((event: {
+        detail: { flash: { issuedPassword?: IssuedPassword } };
+    }) => void)[],
 }));
 
 // Head・usePage は Inertia のアプリの中でしか動かないため、テストでは置き換える。
@@ -26,7 +30,22 @@ vi.mock('@inertiajs/react', async (importOriginal) => {
             post: mocks.post,
             delete: mocks.delete,
             visit: mocks.visit,
-            on: () => () => {},
+            on: (
+                name: string,
+                listener: (typeof mocks.flashListeners)[number],
+            ) => {
+                if (name !== 'flash') {
+                    return () => {};
+                }
+
+                mocks.flashListeners.push(listener);
+
+                return () => {
+                    mocks.flashListeners = mocks.flashListeners.filter(
+                        (registered) => registered !== listener,
+                    );
+                };
+            },
         },
     };
 });
@@ -53,6 +72,7 @@ function guardian(overrides: Partial<GuardianDetail> = {}): GuardianDetail {
 describe('保護者の編集画面', () => {
     beforeEach(() => {
         mocks.flash = {};
+        mocks.flashListeners = [];
         mocks.post.mockClear();
         mocks.delete.mockClear();
         mocks.visit.mockClear();
@@ -180,6 +200,53 @@ describe('保護者の編集画面', () => {
         ).toBeTruthy();
 
         await user.click(screen.getByRole('button', { name: '閉じる' }));
+
+        expect(screen.queryByTestId('issued-password')).toBeNull();
+    });
+
+    it('再発行のあと、画面を開き直さずに届いた知らせで初期パスワードのダイアログを出し、入力中の内容は残す', async () => {
+        const user = userEvent.setup();
+        render(<GuardiansEdit guardian={guardian()} />);
+
+        // 基本情報を書き換えて、保存しないまま再発行した（画面の状態は残して送る）
+        await user.type(screen.getByLabelText('名前カナ（任意）'), 'ー');
+        expect(screen.queryByTestId('issued-password')).toBeNull();
+
+        act(() => {
+            for (const listener of mocks.flashListeners) {
+                listener({
+                    detail: {
+                        flash: {
+                            issuedPassword: {
+                                kind: 'reissued',
+                                password: 'Xy4zAb7cDe',
+                            },
+                        },
+                    },
+                });
+            }
+        });
+
+        expect(
+            screen.getByRole('heading', { name: 'パスワードを再発行しました' }),
+        ).toBeTruthy();
+        expect(screen.getByTestId('issued-password').textContent).toBe(
+            'Xy4zAb7cDe',
+        );
+        expect(
+            (screen.getByLabelText('名前カナ（任意）') as HTMLInputElement)
+                .value,
+        ).toBe('サトウ ヨウコー');
+    });
+
+    it('知らせに初期パスワードが無いとき（トーストだけなど）は、ダイアログを出さない', () => {
+        render(<GuardiansEdit guardian={guardian()} />);
+
+        act(() => {
+            for (const listener of mocks.flashListeners) {
+                listener({ detail: { flash: {} } });
+            }
+        });
 
         expect(screen.queryByTestId('issued-password')).toBeNull();
     });
