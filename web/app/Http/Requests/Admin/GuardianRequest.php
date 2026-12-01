@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Admin;
 
+use App\Http\Requests\Concerns\NormalizesPersonName;
 use App\Models\Guardian;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
@@ -13,27 +14,16 @@ use Illuminate\Validation\Rule;
  */
 class GuardianRequest extends FormRequest
 {
+    // 名前・名前カナの空白を半角1つにそろえ、カナを全角カタカナにしてからチェックする
+    // （ひらがなで入力しても通るように）
+    use NormalizesPersonName;
+
     /**
      * 権限（full_access）はルートのミドルウェアで確認している
      */
     public function authorize(): bool
     {
         return true;
-    }
-
-    /**
-     * 入力の前後の空白を除き、名前カナのひらがな・半角カナ・全角の空白を、
-     * 全角カタカナ・半角の空白にそろえる（ひらがなで入力しても通るように）
-     */
-    protected function prepareForValidation(): void
-    {
-        $kana = $this->input('name_kana');
-
-        if (is_string($kana)) {
-            $this->merge([
-                'name_kana' => trim((string) preg_replace('/ +/', ' ', mb_convert_kana($kana, 'KVCs'))),
-            ]);
-        }
     }
 
     /**
