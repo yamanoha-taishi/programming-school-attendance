@@ -30,8 +30,11 @@ export type GuardianFormData = {
     email: string;
 };
 
-// 発行した初期パスワード。一度だけのフラッシュで受け取る
+// 発行した初期パスワード。一度だけのフラッシュで受け取る。
+// 登録の保存後は一覧の上で出すので、誰の会員番号・名前かも一緒に受け取る
 export type IssuedPassword = {
     kind: 'created' | 'reissued';
     password: string;
+    member_code: string;
+    name: string;
 };

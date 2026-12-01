@@ -78,10 +78,12 @@ class GuardianController extends Controller
             'password' => $password,
         ]));
 
-        // 初期パスワードは一度だけ画面に出す（データベースにはハッシュしか残らない）
-        Inertia::flash('issuedPassword', ['kind' => 'created', 'password' => $password]);
+        // 初期パスワードは一度だけ画面に出す（データベースにはハッシュしか残らない）。
+        // 保存したら一覧に戻し、一覧の上にダイアログを出す。編集画面に進めると、
+        // 「パスワードを再発行」が目に入り、もう一度再発行が要るのかと勘違いされるおそれがあるため
+        Inertia::flash('issuedPassword', $this->issuedPassword('created', $guardian, $password));
 
-        return to_route('admin.guardians.edit', $guardian);
+        return to_route('admin.guardians.index');
     }
 
     public function edit(Guardian $guardian): Response
@@ -141,9 +143,25 @@ class GuardianController extends Controller
         // 今のパスワードでログインしている端末も、すべてログアウトさせる
         $endSessions->handle($guardian);
 
-        Inertia::flash('issuedPassword', ['kind' => 'reissued', 'password' => $password]);
+        Inertia::flash('issuedPassword', $this->issuedPassword('reissued', $guardian, $password));
 
         return to_route('admin.guardians.edit', $guardian);
+    }
+
+    /**
+     * 初期パスワードのダイアログに渡すもの。一覧の上でも出せるよう、誰の会員番号・名前かも渡す
+     *
+     * @param  'created'|'reissued'  $kind
+     * @return array{kind: string, password: string, member_code: string, name: string}
+     */
+    private function issuedPassword(string $kind, Guardian $guardian, string $password): array
+    {
+        return [
+            'kind' => $kind,
+            'password' => $password,
+            'member_code' => $guardian->member_code,
+            'name' => $guardian->name,
+        ];
     }
 
     /**

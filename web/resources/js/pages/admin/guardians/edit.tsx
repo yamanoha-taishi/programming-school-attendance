@@ -1,4 +1,4 @@
-import { Head, router, useForm, usePage } from '@inertiajs/react';
+import { Head, router, useForm } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import ConfirmDialog from '@/components/admin/confirm-dialog';
@@ -22,7 +22,6 @@ export default function GuardiansEdit({
 }: {
     guardian: GuardianDetail;
 }) {
-    const { flash } = usePage();
     const form = useForm<GuardianFormData>({
         name: guardian.name,
         name_kana: guardian.name_kana ?? '',
@@ -34,11 +33,9 @@ export default function GuardiansEdit({
     );
     const [processing, setProcessing] = useState(false);
 
-    // 発行した初期パスワード。登録の保存後は、この画面を開いたときのフラッシュで受け取る。
-    // 再発行のあとは、同じ画面のままフラッシュの知らせで受け取る
-    const [issued, setIssued] = useState<IssuedPassword | null>(
-        flash.issuedPassword ?? null,
-    );
+    // 再発行した初期パスワード。画面の状態を残して送るので、同じ画面のまま、フラッシュの知らせで受け取る
+    // （登録の保存後は一覧に戻るので、この画面では出さない）
+    const [issued, setIssued] = useState<IssuedPassword | null>(null);
 
     useEffect(() => {
         return router.on('flash', (event) => {
@@ -241,11 +238,7 @@ export default function GuardiansEdit({
                 <IssuedPasswordDialog
                     open
                     onClose={() => setIssued(null)}
-                    title={
-                        issued.kind === 'created'
-                            ? '保護者を登録しました'
-                            : 'パスワードを再発行しました'
-                    }
+                    title="パスワードを再発行しました"
                     subject={subject}
                     memberCode={guardian.member_code}
                     password={issued.password}

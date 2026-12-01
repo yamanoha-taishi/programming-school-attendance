@@ -33,7 +33,7 @@ export default function GuardiansCreate() {
             <div className="px-3 py-4">
                 <GuardianForm
                     form={form}
-                    // 保存したら、編集画面で初期パスワードを一度だけ見せる
+                    // 保存したら一覧に戻り、一覧の上で初期パスワードを一度だけ見せる
                     onSubmit={() => form.post(store().url)}
                     cancelHref={backHref}
                     onCancelClick={guard(backHref)}

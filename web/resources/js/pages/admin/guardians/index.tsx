@@ -1,13 +1,15 @@
-import { Head, Link, router } from '@inertiajs/react';
+import { Head, Link, router, usePage } from '@inertiajs/react';
 import { ChevronRight, Plus, Search } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import IssuedPasswordDialog from '@/components/admin/issued-password-dialog';
 import PageHeader from '@/components/admin/page-header';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { formatStudentNames } from '@/lib/guardian';
+import { describeGuardian, formatStudentNames } from '@/lib/guardian';
 import { menu } from '@/routes/admin';
 import { create, edit, index } from '@/routes/admin/guardians';
-import type { GuardianListItem } from '@/types';
+import type { GuardianListItem, IssuedPassword } from '@/types';
 
 // 入力が止まってから検索するまでの時間（ミリ秒）
 const SEARCH_DELAY = 300;
@@ -25,6 +27,12 @@ export default function GuardiansIndex({
 }) {
     const [query, setQuery] = useState(search);
     const timer = useRef<number | undefined>(undefined);
+    // 登録の保存後に一覧へ戻ったときに受け取る、発行した初期パスワード。
+    // 一覧は保存のたびに開き直されるので、開いたときのフラッシュから受け取る
+    const { flash } = usePage();
+    const [issued, setIssued] = useState<IssuedPassword | null>(
+        flash.issuedPassword ?? null,
+    );
 
     useEffect(() => () => window.clearTimeout(timer.current), []);
 
@@ -108,6 +116,22 @@ export default function GuardiansIndex({
                         </ul>
                     )}
                 </>
+            )}
+
+            {/* 登録の保存後は、一覧の上に初期パスワードのダイアログを出す。
+                閉じたら、誰を登録したかをトーストで知らせる */}
+            {issued !== null && (
+                <IssuedPasswordDialog
+                    open
+                    onClose={() => {
+                        setIssued(null);
+                        toast.success(`${issued.name}さんを登録しました`);
+                    }}
+                    title="保護者を登録しました"
+                    subject={describeGuardian(issued.name, [])}
+                    memberCode={issued.member_code}
+                    password={issued.password}
+                />
             )}
         </>
     );
