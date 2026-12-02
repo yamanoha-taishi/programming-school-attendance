@@ -162,7 +162,12 @@ class StudentTest extends TestCase
             // 休会の月は、先月から1年先まで
             ->where('leaveFromMonths.0', '2026-11')
             ->where('leaveFromMonths.13', '2027-12')
-            ->has('leaveFromMonths', 14));
+            ->has('leaveFromMonths', 14)
+            // 開始月の「もっと前の月」は、先々月から1年前まで（新しい順）
+            ->where('leaveEarlierMonths.0', '2026-10')
+            ->where('leaveEarlierMonths.10', '2025-12')
+            ->has('leaveEarlierMonths', 11)
+            ->has('leaveUntilMonths', 14));
     }
 
     public function test_store_saves_student_with_normalized_names_and_leave_months()
@@ -277,9 +282,32 @@ class StudentTest extends TestCase
         $post(['leave_from' => '2027-03', 'leave_until' => '2027-02'])
             ->assertSessionHasErrors(['leave_until' => '休会の終了月は、開始月と同じか後の月にしてください。']);
         $post(['leave_from' => '2027-03', 'leave_until' => '2027-03'])->assertSessionHasNoErrors();
-        // 選べる月は先月から1年先まで
-        $post(['leave_from' => '2026-10'])->assertSessionHasErrors('leave_from');
+        // 選べる月は先月から1年先まで。開始月だけは「もっと前の月」として、先々月から1年前までも選べる
+        $post(['leave_from' => '2026-10'])->assertSessionHasNoErrors();
+        $post(['leave_from' => '2025-12'])->assertSessionHasNoErrors();
+        $post(['leave_from' => '2025-11'])->assertSessionHasErrors('leave_from');
         $post(['leave_from' => '2028-01'])->assertSessionHasErrors('leave_from');
+        // 終了月には「もっと前の月」は無い
+        $post(['leave_from' => '2025-12', 'leave_until' => '2026-10'])->assertSessionHasErrors('leave_until');
+    }
+
+    public function test_saved_leave_start_before_last_month_stays_in_earlier_months()
+    {
+        // 1年前より前に始まった休会も、保存済みなら「もっと前の月」に残り、そのまま保存できる
+        $student = $this->createStudent('A1', '火', 'A1', ['leave_from' => '2025-06-01']);
+
+        $this->actingAs($this->staff, 'staff')->get(route('admin.students.edit', $student))
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('leaveFromMonths', 14)
+                ->where('leaveFromMonths.0', '2026-11')
+                ->has('leaveEarlierMonths', 12)
+                ->where('leaveEarlierMonths.0', '2026-10')
+                ->where('leaveEarlierMonths.11', '2025-06'));
+
+        $this->actingAs($this->staff, 'staff')
+            ->patch(route('admin.students.update', $student), $this->inputFor($student))
+            ->assertSessionHasNoErrors();
+        $this->assertSame('2025-06-01', $student->refresh()->leave_from?->toDateString());
     }
 
     public function test_store_does_not_accept_withdrawal_date()

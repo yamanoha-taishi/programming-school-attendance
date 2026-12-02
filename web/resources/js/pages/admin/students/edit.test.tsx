@@ -78,6 +78,7 @@ const options: StudentFormOptions = {
     grades: ['年中', '年長', '小1', '小2'],
     capacity: 6,
     leaveFromMonths: ['2026-11', '2026-12', '2027-01'],
+    leaveEarlierMonths: ['2026-10', '2026-09', '2026-08'],
     leaveUntilMonths: ['2026-11', '2026-12', '2027-01'],
 };
 
@@ -247,6 +248,108 @@ describe('生徒の編集画面', () => {
             expect.objectContaining({ section_id: 3, withdrawn_on: '' }),
             expect.anything(),
         );
+    });
+
+    it('休会の開始月は「未設定」「… もっと前の月」の下に、先月からの月を古い順に並べる', async () => {
+        const user = userEvent.setup();
+        renderEdit();
+
+        await user.click(
+            screen.getByRole('combobox', { name: '開始月（任意）' }),
+        );
+
+        expect(
+            screen.getAllByRole('option').map((option) => option.textContent),
+        ).toEqual([
+            '未設定',
+            '… もっと前の月',
+            '2026年11月',
+            '2026年12月',
+            '2027年1月',
+        ]);
+    });
+
+    it('「… もっと前の月」を選ぶと2つ目の select を出し、月を選ばずに保存すると「開始月を選んでください。」', async () => {
+        const user = userEvent.setup();
+        renderEdit();
+
+        await user.click(
+            screen.getByRole('combobox', { name: '開始月（任意）' }),
+        );
+        await user.click(
+            screen.getByRole('option', { name: '… もっと前の月' }),
+        );
+
+        expect(
+            screen.getByRole('combobox', { name: '開始月（任意）' })
+                .textContent,
+        ).toBe('もっと前の月');
+        const earlier = screen.getByRole('combobox', {
+            name: 'もっと前の開始月',
+        });
+
+        expect(earlier.textContent).toBe('月を選ぶ');
+
+        await user.click(screen.getByRole('button', { name: '保存' }));
+
+        expect(screen.getByRole('alert').textContent).toContain(
+            '開始月を選んでください。',
+        );
+        expect(router.patch).not.toHaveBeenCalled();
+
+        // 2つ目の select は、先々月から新しい順
+        await user.click(earlier);
+        expect(
+            screen.getAllByRole('option').map((option) => option.textContent),
+        ).toEqual(['2026年10月', '2026年9月', '2026年8月']);
+        await user.click(screen.getByRole('option', { name: '2026年9月' }));
+        await user.click(screen.getByRole('button', { name: '保存' }));
+
+        expect(router.patch).toHaveBeenCalledWith(
+            '/admin/students/10',
+            expect.objectContaining({ leave_from: '2026-09' }),
+            expect.anything(),
+        );
+    });
+
+    it('保存した開始月が先々月以前なら、「もっと前の月」とその月で出し、先月以降に戻すと2つ目の select を消す', async () => {
+        const user = userEvent.setup();
+        renderEdit(student({ leave_from: '2026-08' }));
+
+        expect(
+            screen.getByRole('combobox', { name: '開始月（任意）' })
+                .textContent,
+        ).toBe('もっと前の月');
+        expect(
+            screen.getByRole('combobox', { name: 'もっと前の開始月' })
+                .textContent,
+        ).toBe('2026年8月');
+
+        await user.click(
+            screen.getByRole('combobox', { name: '開始月（任意）' }),
+        );
+        await user.click(screen.getByRole('option', { name: '2026年12月' }));
+
+        expect(
+            screen.queryByRole('combobox', { name: 'もっと前の開始月' }),
+        ).toBeNull();
+    });
+
+    it('退会日は「未設定」「… 日付を指定する」の下に月末を並べる', async () => {
+        const user = userEvent.setup();
+        renderEdit();
+
+        await user.click(screen.getByRole('combobox', { name: /退会日/ }));
+
+        expect(
+            screen.getAllByRole('option').map((option) => option.textContent),
+        ).toEqual([
+            '未設定',
+            '… 日付を指定する',
+            '2026年11月末',
+            '2026年12月末',
+            '2027年1月末',
+        ]);
     });
 
     it('保存した退会日が月の途中なら、「日付を指定する」でカレンダーに出す', () => {
