@@ -60,7 +60,11 @@ class StudentRequest extends FormRequest
         return [
             ...$rules,
             ...self::placementRules(),
-            'leave_from' => ['nullable', 'date_format:Y-m', Rule::in(StudentPeriods::leaveMonths($student?->leave_from))],
+            // 開始月は、ふだんの月（先月〜1年先）と「もっと前の月」（先々月〜1年前）のどちらも受け付ける
+            'leave_from' => ['nullable', 'date_format:Y-m', Rule::in([
+                ...StudentPeriods::leaveFromMonths($student?->leave_from),
+                ...StudentPeriods::earlierLeaveMonths($student?->leave_from),
+            ])],
             'leave_until' => ['nullable', 'date_format:Y-m', Rule::in(StudentPeriods::leaveMonths($student?->leave_until))],
             // 退会日は編集のときだけ。登録のときは受け取らない
             'withdrawn_on' => $student === null

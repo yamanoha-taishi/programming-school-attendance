@@ -45,8 +45,10 @@ export type StudentFormOptions = {
     schoolClasses: SchoolClassOption[];
     grades: string[];
     capacity: number;
-    // 休会の月の選択肢（"2026-12" の形）
+    // 休会の月の選択肢（"2026-12" の形。先月から1年先まで、古い順）
     leaveFromMonths: string[];
+    // 休会の開始月の「もっと前の月」の選択肢（先々月から1年前まで、新しい順）
+    leaveEarlierMonths: string[];
     leaveUntilMonths: string[];
 };
 

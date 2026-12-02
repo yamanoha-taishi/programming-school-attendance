@@ -96,7 +96,8 @@ class StudentController extends Controller
             // 保護者の編集画面の「＋ 生徒を追加」から来たときは、その保護者を選んだ状態で始める
             'guardianId' => Guardian::whereKey($guardianId)->exists() ? $guardianId : null,
             'from' => $this->from($request),
-            'leaveFromMonths' => StudentPeriods::leaveMonths(),
+            'leaveFromMonths' => StudentPeriods::leaveFromMonths(),
+            'leaveEarlierMonths' => StudentPeriods::earlierLeaveMonths(),
             'leaveUntilMonths' => StudentPeriods::leaveMonths(),
         ]);
     }
@@ -140,7 +141,8 @@ class StudentController extends Controller
             // 授業を変えたとき・退会日を過去にしたときに、消えずに残る記録があることを知らせるため
             'upcomingAttendanceCount' => $this->upcomingAttendanceCount($student),
             'from' => $this->from($request),
-            'leaveFromMonths' => StudentPeriods::leaveMonths($student->leave_from),
+            'leaveFromMonths' => StudentPeriods::leaveFromMonths($student->leave_from),
+            'leaveEarlierMonths' => StudentPeriods::earlierLeaveMonths($student->leave_from),
             'leaveUntilMonths' => StudentPeriods::leaveMonths($student->leave_until),
             'withdrawalMonthEnds' => StudentPeriods::withdrawalMonthEnds($student->withdrawn_on),
             'withdrawalRange' => StudentPeriods::withdrawalRange(),

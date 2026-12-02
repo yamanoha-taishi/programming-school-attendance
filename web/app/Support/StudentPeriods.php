@@ -8,7 +8,7 @@ use Carbon\CarbonInterface;
  * 生徒の休会の月・退会日で選べる範囲。
  * 画面の選択肢と、入力チェック（StudentRequest）で同じものを使う。
  *
- * - 休会の月：先月から1年先の月まで（「2026-12」の形）
+ * - 休会の月：先月から1年先の同じ月まで（「2026-12」の形）。開始月だけ、先々月から1年前まで（「もっと前の月」）も選べる
  * - 退会日：先月末から1年先の月末まで
  * - すでに保存されている値は、範囲の外でも選べるようにする（開き直したときに消えないように）
  */
@@ -16,6 +16,9 @@ final class StudentPeriods
 {
     /** 今月から何か月先まで選べるか */
     private const MONTHS_AHEAD = 12;
+
+    /** 休会の開始月の「もっと前の月」で、先月からさらに何か月前まで選べるか（先々月〜1年前の11か月） */
+    private const EARLIER_MONTHS = 11;
 
     /**
      * 休会の月の選択肢（古い順）
@@ -35,6 +38,43 @@ final class StudentPeriods
 
         $months = array_values(array_unique($months));
         sort($months);
+
+        return $months;
+    }
+
+    /**
+     * 休会の開始月の、ふだんの選択肢（古い順）。終了月と同じ先月から1年先までだが、
+     * 先月より前の保存済みの値は、こちらではなく earlierLeaveMonths()（「もっと前の月」）に入れる
+     *
+     * @return list<string>
+     */
+    public static function leaveFromMonths(?CarbonInterface $saved = null): array
+    {
+        $isEarlier = $saved !== null && $saved->format('Y-m') < self::lastMonth()->format('Y-m');
+
+        return self::leaveMonths($isEarlier ? null : $saved);
+    }
+
+    /**
+     * 休会の開始月の「もっと前の月」の選択肢（新しい順、「2026-10」の形）。先々月から1年前まで。
+     * 先月より前の保存済みの値が、それよりさらに前なら、その値も残す
+     *
+     * @return list<string>
+     */
+    public static function earlierLeaveMonths(?CarbonInterface $saved = null): array
+    {
+        $lastMonth = self::lastMonth();
+        $months = array_map(
+            fn (int $offset) => $lastMonth->copy()->subMonthsNoOverflow($offset)->format('Y-m'),
+            range(1, self::EARLIER_MONTHS),
+        );
+
+        if ($saved !== null && $saved->format('Y-m') < $lastMonth->format('Y-m')) {
+            $months[] = $saved->format('Y-m');
+        }
+
+        $months = array_values(array_unique($months));
+        rsort($months);
 
         return $months;
     }
@@ -84,11 +124,19 @@ final class StudentPeriods
      */
     private static function months(): array
     {
-        $first = today()->startOfMonth()->subMonthNoOverflow();
+        $first = self::lastMonth();
 
         return array_map(
             fn (int $offset) => $first->copy()->addMonthsNoOverflow($offset),
             range(0, self::MONTHS_AHEAD + 1),
         );
+    }
+
+    /**
+     * 先月の1日
+     */
+    private static function lastMonth(): CarbonInterface
+    {
+        return today()->startOfMonth()->subMonthNoOverflow();
     }
 }

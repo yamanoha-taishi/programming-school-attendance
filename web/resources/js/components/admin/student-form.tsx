@@ -29,6 +29,8 @@ import type { StudentFormData, StudentFormOptions } from '@/types';
 const NONE = 'none';
 // 退会日の「日付を指定する」の値
 const CUSTOM = 'custom';
+// 休会の開始月の「もっと前の月」の値
+const EARLIER = 'earlier';
 
 // 退会日の選び方（編集で、在籍中の生徒のときだけ）
 export type WithdrawalOptions = {
@@ -83,8 +85,22 @@ export default function StudentForm({
         (data.school_class_id !== original.schoolClassId ||
             data.section_id !== original.sectionId);
 
+    // 休会の開始月で「もっと前の月」を選んでいるか。保存した開始月が先々月以前なら、開いたときから選んだ形にする
+    const [leaveEarlier, setLeaveEarlier] = useState(
+        data.leave_from !== '' &&
+            options.leaveEarlierMonths.includes(data.leave_from),
+    );
+
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
+
+        // 「もっと前の月」を選んだまま月を選んでいなければ、送らずに知らせる（送ると「休会なし」で保存されるため）
+        if (leaveEarlier && data.leave_from === '') {
+            form.setError('leave_from', '開始月を選んでください。');
+
+            return;
+        }
+
         onSubmit();
     }
 
@@ -296,12 +312,16 @@ export default function StudentForm({
             {!withdrawn && (
                 <FormSection id="leave" title="休会">
                     <div className="grid grid-cols-2 gap-3">
-                        <MonthSelect
-                            id="leave_from"
-                            label="開始月"
+                        <LeaveFromField
                             months={options.leaveFromMonths}
+                            earlierMonths={options.leaveEarlierMonths}
                             value={data.leave_from}
-                            onChange={(value) => setData('leave_from', value)}
+                            earlier={leaveEarlier}
+                            onChange={(value, earlier) => {
+                                setLeaveEarlier(earlier);
+                                setData('leave_from', value);
+                                form.clearErrors('leave_from');
+                            }}
                             invalid={Boolean(errors.leave_from)}
                         />
                         <MonthSelect
@@ -389,6 +409,112 @@ export function Notice({ children }: { children: ReactNode }) {
     );
 }
 
+/**
+ * 控えめな特別な選び方（休会の開始月の「… もっと前の月」、退会日の「… 日付を指定する」）。
+ * 「未設定」のすぐ下に置き、14px・灰色で頭に「… 」を付け、下に線を引いて普通の選択肢と分ける。
+ * 押せる高さ・キーボード・読み上げソフトでの選び方は、普通の選択肢と同じ（デザイントークン定義書「選ぶ欄（select）」）
+ */
+function SpecialSelectItem({
+    value,
+    children,
+}: {
+    value: string;
+    children: string;
+}) {
+    return (
+        <>
+            <SelectItem value={value} className="text-sm text-muted-foreground">
+                … {children}
+            </SelectItem>
+            <SelectSeparator />
+        </>
+    );
+}
+
+// 休会の開始月。ふだんは先月からの月を選び、それより前は「… もっと前の月」から2つ目の select で選ぶ
+function LeaveFromField({
+    months,
+    earlierMonths,
+    value,
+    earlier,
+    onChange,
+    invalid,
+}: {
+    months: string[];
+    // 先々月から1年前まで（新しい順）
+    earlierMonths: string[];
+    value: string;
+    earlier: boolean;
+    // 開始月（"2026-12"。未設定なら空）と、「もっと前の月」を選んでいるか
+    onChange: (value: string, earlier: boolean) => void;
+    invalid: boolean;
+}) {
+    const selectValue = earlier ? EARLIER : value === '' ? NONE : value;
+
+    return (
+        <div className="grid content-start gap-2">
+            <FieldLabel htmlFor="leave_from">開始月</FieldLabel>
+            <Select
+                value={selectValue}
+                onValueChange={(next) => {
+                    if (next === EARLIER) {
+                        // 2つ目の select で月を選ぶまでは空にする
+                        onChange(earlier ? value : '', true);
+
+                        return;
+                    }
+
+                    onChange(next === NONE ? '' : next, false);
+                }}
+            >
+                <SelectTrigger
+                    id="leave_from"
+                    className="w-full data-[unset]:text-text-faint"
+                    data-unset={selectValue === NONE || undefined}
+                    aria-invalid={(invalid && !earlier) || undefined}
+                >
+                    <SelectValue>
+                        {earlier ? 'もっと前の月' : undefined}
+                    </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value={NONE}>未設定</SelectItem>
+                    <SpecialSelectItem value={EARLIER}>
+                        もっと前の月
+                    </SpecialSelectItem>
+                    {months.map((month) => (
+                        <SelectItem key={month} value={month}>
+                            {formatMonth(month)}
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+
+            {earlier && (
+                <Select
+                    value={value}
+                    onValueChange={(next) => onChange(next, true)}
+                >
+                    <SelectTrigger
+                        className="w-full"
+                        aria-label="もっと前の開始月"
+                        aria-invalid={invalid || undefined}
+                    >
+                        <SelectValue placeholder="月を選ぶ" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {earlierMonths.map((month) => (
+                            <SelectItem key={month} value={month}>
+                                {formatMonth(month)}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+            )}
+        </div>
+    );
+}
+
 // 休会の月を選ぶ（任意。先頭に「未設定」）
 function MonthSelect({
     id,
@@ -406,7 +532,8 @@ function MonthSelect({
     invalid: boolean;
 }) {
     return (
-        <div className="grid gap-2">
+        // 隣の開始月の下に2つ目の select が出ても、上にそろえたままにする
+        <div className="grid content-start gap-2">
             <FieldLabel htmlFor={id}>{label}</FieldLabel>
             <Select
                 value={value === '' ? NONE : value}
@@ -477,17 +604,20 @@ function WithdrawalField({
                     data-unset={selectValue === NONE || undefined}
                     aria-invalid={invalid || undefined}
                 >
-                    <SelectValue />
+                    <SelectValue>
+                        {custom ? '日付を指定する' : undefined}
+                    </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                     <SelectItem value={NONE}>未設定</SelectItem>
+                    <SpecialSelectItem value={CUSTOM}>
+                        日付を指定する
+                    </SpecialSelectItem>
                     {options.monthEnds.map((date) => (
                         <SelectItem key={date} value={date}>
                             {formatWithdrawalDate(date)}
                         </SelectItem>
                     ))}
-                    <SelectSeparator />
-                    <SelectItem value={CUSTOM}>日付を指定する</SelectItem>
                 </SelectContent>
             </Select>
 
