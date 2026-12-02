@@ -194,6 +194,44 @@ describe('生徒の編集画面', () => {
         expect(screen.getByText('0002')).toBeTruthy();
     });
 
+    it('保護者を選ぶシートで、苗字が同じ保護者を「候補」にまとめて上に出し、検索したら小見出しを出さない', async () => {
+        const user = userEvent.setup();
+        renderEdit();
+
+        await user.click(screen.getByRole('button', { name: '保護者を変更' }));
+
+        const candidates = screen.getByRole('list', { name: '候補' });
+        const others = screen.getByRole('list', { name: 'ほかの保護者' });
+
+        expect(within(candidates).getByText('佐藤 陽子')).toBeTruthy();
+        expect(within(others).getByText('鈴木 大輔')).toBeTruthy();
+
+        await user.type(
+            screen.getByRole('searchbox', { name: '保護者を検索' }),
+            '0',
+        );
+
+        expect(screen.queryByRole('heading', { name: '候補' })).toBeNull();
+        expect(
+            screen.queryByRole('heading', { name: 'ほかの保護者' }),
+        ).toBeNull();
+        expect(screen.getByRole('list', { name: '保護者' })).toBeTruthy();
+    });
+
+    it('生徒の名前に空白が無いときは、保護者を選ぶシートに小見出しを出さない', async () => {
+        const user = userEvent.setup();
+        renderEdit(student({ name: '佐藤はると' }));
+
+        await user.click(screen.getByRole('button', { name: '保護者を変更' }));
+
+        expect(screen.queryByRole('heading', { name: '候補' })).toBeNull();
+        expect(
+            within(screen.getByRole('list', { name: '保護者' })).getAllByRole(
+                'button',
+            ),
+        ).toHaveLength(2);
+    });
+
     it('保存すると、保護者の編集画面から来たときは from=guardian を付けて送る', async () => {
         const user = userEvent.setup();
         renderEdit(student(), { from: 'guardian' });

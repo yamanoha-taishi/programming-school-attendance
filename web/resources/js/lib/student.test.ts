@@ -3,6 +3,7 @@ import {
     formatWithdrawalDate,
     isMonthEnd,
     normalizeForSearch,
+    splitByFamilyName,
     studentTags,
 } from '@/lib/student';
 
@@ -94,6 +95,58 @@ describe('退会日の表示', () => {
     it('月末は「2026年12月末」、それ以外は日付', () => {
         expect(formatWithdrawalDate('2026-12-31')).toBe('2026年12月末');
         expect(formatWithdrawalDate('2026-12-15')).toBe('2026年12月15日');
+    });
+});
+
+describe('splitByFamilyName（保護者を選ぶシートの候補）', () => {
+    const guardians = [
+        { id: 1, name: '伊藤 美咲', name_kana: 'イトウ ミサキ' },
+        { id: 2, name: '佐藤 陽子', name_kana: 'サトウ ヨウコ' },
+        { id: 3, name: '加藤 健一', name_kana: null },
+        // 漢字は違うが、カナの苗字が同じ
+        { id: 4, name: '左藤 誠', name_kana: 'サトウ マコト' },
+        // カナが未登録なので、漢字だけで比べる
+        { id: 5, name: '佐藤 真', name_kana: null },
+    ];
+    const ids = (list: { id: number }[]) => list.map((item) => item.id);
+
+    it('名前・カナの苗字のどちらかが同じ保護者を候補にし、並びは受け取った順のまま', () => {
+        const { candidates, others } = splitByFamilyName(
+            guardians,
+            '佐藤 はると',
+            'サトウ ハルト',
+        );
+
+        expect(ids(candidates)).toEqual([2, 4, 5]);
+        expect(ids(others)).toEqual([1, 3]);
+    });
+
+    it('全角の空白・ひらがなのカナで入力していても比べられる', () => {
+        expect(
+            ids(
+                splitByFamilyName(guardians, '左藤　ゆうま', 'さとう ゆうま')
+                    .candidates,
+            ),
+        ).toEqual([2, 4]);
+    });
+
+    it('生徒の名前に空白が無い・未入力のときは分けない（カナに空白があっても）', () => {
+        for (const name of ['佐藤はると', '', '   ']) {
+            const { candidates, others } = splitByFamilyName(
+                guardians,
+                name,
+                'サトウ ハルト',
+            );
+
+            expect(candidates).toEqual([]);
+            expect(ids(others)).toEqual([1, 2, 3, 4, 5]);
+        }
+    });
+
+    it('苗字が同じ保護者がいなければ、候補は空', () => {
+        expect(
+            splitByFamilyName(guardians, '森 つむぎ', 'モリ ツムギ').candidates,
+        ).toEqual([]);
     });
 });
 
