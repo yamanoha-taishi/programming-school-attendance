@@ -149,3 +149,52 @@ export function omitKeys<T extends object, K extends keyof T>(
 
     return copy;
 }
+
+// 名前の苗字（空白の前）。全角の空白・半角カナもそろえ、ひらがなはカタカナにして比べられる形にする。
+// 空白が無い・未入力なら null。"佐藤 はると"（全角の空白でもよい）→ "佐藤"、"さとう はると" → "サトウ"
+export function familyName(value: string | null | undefined): string | null {
+    const parts = (value ?? '').normalize('NFKC').trim().split(/\s+/);
+
+    if (parts.length < 2) {
+        return null;
+    }
+
+    return parts[0].replace(/[ぁ-ゖ]/g, (char) =>
+        String.fromCharCode(char.charCodeAt(0) + 0x60),
+    );
+}
+
+/**
+ * 保護者を選ぶシートで、入力中の生徒と苗字が同じ保護者（候補）と、ほかの保護者に分ける。
+ * 生徒の名前・名前カナの苗字を、保護者の名前・名前カナの苗字と比べ、どちらかが一致すれば候補にする
+ * （カナが未登録の保護者は漢字だけで比べる）。並びは受け取った順（会員番号の順）のまま。
+ * 生徒の名前に空白が無い・未入力のときは分けない（candidates が空）
+ */
+export function splitByFamilyName<
+    T extends { name: string; name_kana: string | null },
+>(
+    guardians: T[],
+    studentName: string,
+    studentKana: string,
+): { candidates: T[]; others: T[] } {
+    const name = familyName(studentName);
+
+    if (name === null) {
+        return { candidates: [], others: guardians };
+    }
+
+    const kana = familyName(studentKana);
+    const candidates: T[] = [];
+    const others: T[] = [];
+
+    for (const guardian of guardians) {
+        const guardianKana = familyName(guardian.name_kana);
+        const matched =
+            familyName(guardian.name) === name ||
+            (kana !== null && guardianKana !== null && guardianKana === kana);
+
+        (matched ? candidates : others).push(guardian);
+    }
+
+    return { candidates, others };
+}

@@ -288,6 +288,8 @@ export default function StudentForm({
                     guardians={options.guardians}
                     value={data.guardian_id}
                     onChange={(id) => setData('guardian_id', id)}
+                    studentName={data.name}
+                    studentKana={data.name_kana}
                 />
             </FormSection>
 

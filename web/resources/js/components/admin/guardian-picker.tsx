@@ -9,22 +9,28 @@ import {
     SheetTitle,
 } from '@/components/ui/sheet';
 import { formatStudentNames } from '@/lib/guardian';
-import { normalizeForSearch } from '@/lib/student';
+import { normalizeForSearch, splitByFamilyName } from '@/lib/student';
 import { cn } from '@/lib/utils';
 import type { GuardianOption } from '@/types';
 
 /**
  * 生徒の保護者を選ぶ。押すと下からシートが出て、検索して選ぶ（デザイントークン定義書「保護者を選ぶ部品」）。
- * 保護者の全員を、画面を開いたときにまとめて受け取っているので、検索は画面の中で絞り込む
+ * 保護者の全員を、画面を開いたときにまとめて受け取っているので、検索は画面の中で絞り込む。
+ * 検索していないときは、入力中の生徒と苗字が同じ保護者を「候補」として一番上にまとめる
  */
 export default function GuardianPicker({
     guardians,
     value,
     onChange,
+    studentName,
+    studentKana,
 }: {
     guardians: GuardianOption[];
     value: number | null;
     onChange: (guardianId: number) => void;
+    // 入力中の生徒の名前・名前カナ（苗字が同じ保護者を先に出すため）
+    studentName: string;
+    studentKana: string;
 }) {
     const [open, setOpen] = useState(false);
     const [query, setQuery] = useState('');
@@ -43,9 +49,20 @@ export default function GuardianPicker({
                   ].some((text) => normalizeForSearch(text).includes(keyword)),
               );
 
+    // 検索しているときは、小見出しも並べ替えもせず、絞り込むだけにする
+    const { candidates, others } =
+        keyword === ''
+            ? splitByFamilyName(guardians, studentName, studentKana)
+            : { candidates: [], others: matched };
+
     function openSheet() {
         setQuery('');
         setOpen(true);
+    }
+
+    function choose(guardianId: number) {
+        onChange(guardianId);
+        setOpen(false);
     }
 
     return (
@@ -114,75 +131,133 @@ export default function GuardianPicker({
                                 : `該当 ${matched.length}件／全${guardians.length}件`}
                         </p>
                     </div>
-                    <ul
-                        aria-label="保護者"
-                        className="overflow-y-auto border-t border-border"
-                    >
-                        {matched.map((guardian) => {
-                            const isSelected = guardian.id === value;
-
-                            return (
-                                <li
-                                    key={guardian.id}
-                                    className="border-b border-border"
-                                >
-                                    <button
-                                        type="button"
-                                        aria-pressed={isSelected}
-                                        onClick={() => {
-                                            onChange(guardian.id);
-                                            setOpen(false);
-                                        }}
-                                        className={cn(
-                                            'flex min-h-11 w-full items-center gap-2 bg-card px-3 py-2.5 text-left',
-                                            isSelected &&
-                                                'ring-2 ring-foreground ring-inset',
-                                        )}
-                                    >
-                                        <div className="grid min-w-0 flex-1 gap-0.5">
-                                            <div className="flex items-start justify-between gap-3">
-                                                <p className="flex min-w-0 flex-wrap items-baseline gap-x-2">
-                                                    <span className="text-base font-semibold">
-                                                        {guardian.name}
-                                                    </span>
-                                                    {guardian.name_kana && (
-                                                        <span className="text-sm text-muted-foreground">
-                                                            {guardian.name_kana}
-                                                        </span>
-                                                    )}
-                                                </p>
-                                                <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
-                                                    {guardian.member_code}
-                                                </span>
-                                            </div>
-                                            {guardian.students.length > 0 ? (
-                                                <p className="text-sm text-muted-foreground">
-                                                    生徒：
-                                                    {formatStudentNames(
-                                                        guardian.students,
-                                                    )}
-                                                </p>
-                                            ) : (
-                                                <p className="text-sm text-text-faint">
-                                                    生徒：未登録
-                                                </p>
-                                            )}
-                                        </div>
-                                        <span className="flex size-5 shrink-0 items-center justify-center">
-                                            {isSelected && (
-                                                <Check
-                                                    className="size-5"
-                                                    aria-label="選んでいる保護者"
-                                                />
-                                            )}
-                                        </span>
-                                    </button>
-                                </li>
-                            );
-                        })}
-                    </ul>
+                    <div className="overflow-y-auto">
+                        {candidates.length === 0 ? (
+                            <GuardianList
+                                label="保護者"
+                                guardians={others}
+                                value={value}
+                                onChoose={choose}
+                            />
+                        ) : (
+                            <>
+                                <GroupHeading id="guardian-candidates">
+                                    候補
+                                </GroupHeading>
+                                <GuardianList
+                                    labelledBy="guardian-candidates"
+                                    guardians={candidates}
+                                    value={value}
+                                    onChoose={choose}
+                                />
+                                {others.length > 0 && (
+                                    <>
+                                        <GroupHeading id="guardian-others">
+                                            ほかの保護者
+                                        </GroupHeading>
+                                        <GuardianList
+                                            labelledBy="guardian-others"
+                                            guardians={others}
+                                            value={value}
+                                            onChoose={choose}
+                                        />
+                                    </>
+                                )}
+                            </>
+                        )}
+                    </div>
                 </SheetContent>
             </Sheet>
         </>
+    );
+}
+
+// 「候補」「ほかの保護者」の小見出し。背景は page-bg、上に線
+function GroupHeading({ id, children }: { id: string; children: string }) {
+    return (
+        <h3
+            id={id}
+            className="border-t border-border bg-background px-3 py-2 text-sm font-bold text-muted-foreground"
+        >
+            {children}
+        </h3>
+    );
+}
+
+// 保護者の行の並び。行の形は保護者一覧と同じ（名前・カナ・会員番号・「生徒：…」）
+function GuardianList({
+    label,
+    labelledBy,
+    guardians,
+    value,
+    onChoose,
+}: {
+    label?: string;
+    labelledBy?: string;
+    guardians: GuardianOption[];
+    value: number | null;
+    onChoose: (guardianId: number) => void;
+}) {
+    return (
+        <ul
+            aria-label={label}
+            aria-labelledby={labelledBy}
+            className="border-t border-border"
+        >
+            {guardians.map((guardian) => {
+                const isSelected = guardian.id === value;
+
+                return (
+                    <li key={guardian.id} className="border-b border-border">
+                        <button
+                            type="button"
+                            aria-pressed={isSelected}
+                            onClick={() => onChoose(guardian.id)}
+                            className={cn(
+                                'flex min-h-11 w-full items-center gap-2 bg-card px-3 py-2.5 text-left',
+                                isSelected &&
+                                    'ring-2 ring-foreground ring-inset',
+                            )}
+                        >
+                            <div className="grid min-w-0 flex-1 gap-0.5">
+                                <div className="flex items-start justify-between gap-3">
+                                    <p className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                                        <span className="text-base font-semibold">
+                                            {guardian.name}
+                                        </span>
+                                        {guardian.name_kana && (
+                                            <span className="text-sm text-muted-foreground">
+                                                {guardian.name_kana}
+                                            </span>
+                                        )}
+                                    </p>
+                                    <span className="shrink-0 text-sm text-muted-foreground tabular-nums">
+                                        {guardian.member_code}
+                                    </span>
+                                </div>
+                                {guardian.students.length > 0 ? (
+                                    <p className="text-sm text-muted-foreground">
+                                        生徒：
+                                        {formatStudentNames(guardian.students)}
+                                    </p>
+                                ) : (
+                                    <p className="text-sm text-text-faint">
+                                        生徒：未登録
+                                    </p>
+                                )}
+                            </div>
+                            <span className="flex size-5 shrink-0 items-center justify-center">
+                                {isSelected && (
+                                    <Check
+                                        className="size-5"
+                                        aria-label="選んでいる保護者"
+                                    />
+                                )}
+                            </span>
+                        </button>
+                    </li>
+                );
+            })}
+        </ul>
     );
 }
