@@ -56,7 +56,7 @@ final class StudentPeriods
     }
 
     /**
-     * 休会の開始月の「もっと前の月」の選択肢（新しい順、「2026-10」の形）。先々月から1年前まで。
+     * 休会の開始月の「もっと前の月」の選択肢（古い順、「2026-10」の形）。1年前から先々月まで。
      * 先月より前の保存済みの値が、それよりさらに前なら、その値も残す
      *
      * @return list<string>
@@ -74,7 +74,7 @@ final class StudentPeriods
         }
 
         $months = array_values(array_unique($months));
-        rsort($months);
+        sort($months);
 
         return $months;
     }

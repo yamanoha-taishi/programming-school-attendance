@@ -441,7 +441,7 @@ function LeaveFromField({
     invalid,
 }: {
     months: string[];
-    // 先々月から1年前まで（新しい順）
+    // 1年前から先々月まで（古い順）
     earlierMonths: string[];
     value: string;
     earlier: boolean;
