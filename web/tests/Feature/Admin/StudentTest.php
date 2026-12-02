@@ -163,9 +163,9 @@ class StudentTest extends TestCase
             ->where('leaveFromMonths.0', '2026-11')
             ->where('leaveFromMonths.13', '2027-12')
             ->has('leaveFromMonths', 14)
-            // 開始月の「もっと前の月」は、先々月から1年前まで（新しい順）
-            ->where('leaveEarlierMonths.0', '2026-10')
-            ->where('leaveEarlierMonths.10', '2025-12')
+            // 開始月の「もっと前の月」は、1年前から先々月まで（古い順）
+            ->where('leaveEarlierMonths.0', '2025-12')
+            ->where('leaveEarlierMonths.10', '2026-10')
             ->has('leaveEarlierMonths', 11)
             ->has('leaveUntilMonths', 14));
     }
@@ -301,8 +301,8 @@ class StudentTest extends TestCase
                 ->has('leaveFromMonths', 14)
                 ->where('leaveFromMonths.0', '2026-11')
                 ->has('leaveEarlierMonths', 12)
-                ->where('leaveEarlierMonths.0', '2026-10')
-                ->where('leaveEarlierMonths.11', '2025-06'));
+                ->where('leaveEarlierMonths.0', '2025-06')
+                ->where('leaveEarlierMonths.11', '2026-10'));
 
         $this->actingAs($this->staff, 'staff')
             ->patch(route('admin.students.update', $student), $this->inputFor($student))

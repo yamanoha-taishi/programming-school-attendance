@@ -78,7 +78,7 @@ const options: StudentFormOptions = {
     grades: ['年中', '年長', '小1', '小2'],
     capacity: 6,
     leaveFromMonths: ['2026-11', '2026-12', '2027-01'],
-    leaveEarlierMonths: ['2026-10', '2026-09', '2026-08'],
+    leaveEarlierMonths: ['2026-08', '2026-09', '2026-10'],
     leaveUntilMonths: ['2026-11', '2026-12', '2027-01'],
 };
 
@@ -297,11 +297,11 @@ describe('生徒の編集画面', () => {
         );
         expect(router.patch).not.toHaveBeenCalled();
 
-        // 2つ目の select は、先々月から新しい順
+        // 2つ目の select は、ほかの月の欄と同じく古い順
         await user.click(earlier);
         expect(
             screen.getAllByRole('option').map((option) => option.textContent),
-        ).toEqual(['2026年10月', '2026年9月', '2026年8月']);
+        ).toEqual(['2026年8月', '2026年9月', '2026年10月']);
         await user.click(screen.getByRole('option', { name: '2026年9月' }));
         await user.click(screen.getByRole('button', { name: '保存' }));
 
