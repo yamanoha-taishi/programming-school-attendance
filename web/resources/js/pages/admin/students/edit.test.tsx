@@ -133,7 +133,9 @@ describe('生徒の編集画面', () => {
         renderEdit();
 
         for (const title of ['基本情報', '授業', '保護者', '休会', '退会']) {
-            expect(screen.getByRole('heading', { name: title })).toBeTruthy();
+            expect(
+                screen.getByRole('heading', { name: new RegExp(`^${title}`) }),
+            ).toBeTruthy();
         }
 
         expect(
@@ -352,17 +354,63 @@ describe('生徒の編集画面', () => {
         ]);
     });
 
-    it('保存した退会日が月の途中なら、「日付を指定する」でカレンダーに出す', () => {
+    it('保存した退会日が月の途中なら、「日付を指定する」と日付の欄に出し、欄を押すとカレンダーを開き、日を選ぶと閉じる', async () => {
+        const user = userEvent.setup();
         renderEdit(student({ withdrawn_on: '2026-12-15' }));
 
         expect(
             screen.getByRole('combobox', { name: /退会日/ }).textContent,
         ).toContain('日付を指定する');
+        const field = screen.getByRole('button', { name: '退会日の日付' });
+
+        expect(field.textContent).toBe('2026年12月15日（火）');
+        // 保存した日があるときは、カレンダーを閉じた状態で出す
+        expect(
+            screen.queryByRole('group', { name: '退会日を選ぶ' }),
+        ).toBeNull();
+
+        await user.click(field);
+
         expect(
             screen
                 .getByRole('button', { name: '12月15日' })
                 .getAttribute('aria-pressed'),
         ).toBe('true');
+
+        await user.click(screen.getByRole('button', { name: '12月20日' }));
+
+        expect(
+            screen.queryByRole('group', { name: '退会日を選ぶ' }),
+        ).toBeNull();
+        expect(field.textContent).toBe('2026年12月20日（日）');
+    });
+
+    it('「… 日付を指定する」を選んだ直後は、空の日付の欄の下にカレンダーを開いて出す', async () => {
+        const user = userEvent.setup();
+        renderEdit();
+
+        await user.click(screen.getByRole('combobox', { name: /退会日/ }));
+        await user.click(
+            screen.getByRole('option', { name: '… 日付を指定する' }),
+        );
+
+        expect(
+            screen.getByRole('button', { name: '退会日の日付' }).textContent,
+        ).toBe('日付を選ぶ');
+        expect(
+            screen.getByRole('group', { name: '退会日を選ぶ' }),
+        ).toBeTruthy();
+    });
+
+    it('「保護者」の見出しの右に「必須」を付ける', () => {
+        renderEdit();
+
+        const heading = screen.getByRole('heading', { name: /^保護者/ });
+
+        expect(heading.textContent).toBe('保護者必須');
+        expect(within(heading).getByText('必須').className).toContain(
+            'bg-brand-accent-tint',
+        );
     });
 
     it('退会した生徒は、上にお知らせと［再入会する］を出し、授業・休会・退会のまとまりは出さない', async () => {
