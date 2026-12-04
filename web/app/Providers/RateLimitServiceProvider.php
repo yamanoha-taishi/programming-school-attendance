@@ -58,9 +58,10 @@ class RateLimitServiceProvider extends ServiceProvider
             // 上限を超えたときは429のエラーページではなく、ほかのログイン
             // エラーと同じくエラーメッセージ付きでログイン画面に戻す
             // （Inertiaは通常のHTMLページを受け取るとモーダルで表示してしまうため）。
-            // 欄に結び付かないエラーなので、ログインの失敗と同じく login に付ける（画面ではバナーに文を出す）。
+            // 欄に結び付かないエラーなので throttle に付ける（画面ではバナーに文を出す）。
+            // ログインの失敗（login）と分けるのは、欄を打ち直したときに login だけを消すため。
             $tooManyAttempts = fn (Request $request, array $headers) => back()->withErrors([
-                'login' => __('auth.throttle', ['seconds' => $headers['Retry-After']]),
+                'throttle' => __('auth.throttle', ['seconds' => $headers['Retry-After']]),
             ]);
 
             // ThrottleRequestsのaddHeaders()は「既存のX-RateLimit-Remaining

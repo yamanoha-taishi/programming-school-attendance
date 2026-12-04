@@ -32,7 +32,7 @@ export default function GuardianPicker({
     // 入力中の生徒の名前・名前カナ（苗字が同じ保護者を先に出すため）
     studentName: string;
     studentKana: string;
-    // エラーがあるとき、「保護者を選ぶ」のボタンに付ける（fieldErrorProps() の値）
+    // エラーがあるとき、「保護者を選ぶ」のボタン（選んだあとは「変更」のボタン）に付ける（fieldErrorProps() の値）
     'aria-invalid'?: true;
     'aria-describedby'?: string;
 }) {
@@ -96,6 +96,7 @@ export default function GuardianPicker({
                         className="h-9"
                         onClick={openSheet}
                         aria-label="保護者を変更"
+                        {...errorProps}
                     >
                         変更
                     </Button>

@@ -13,7 +13,7 @@ import { Spinner } from '@/components/ui/spinner';
 import AuthenticatedSessionController from '@/actions/App/Http/Controllers/Auth/AuthenticatedSessionController';
 import { request } from '@/routes/password';
 
-// 欄のあるエラーのキー。会員番号またはパスワードが正しくないとき・続けて失敗したとき（login）は、バナーに文を出す
+// 欄のあるエラーのキー。会員番号またはパスワードが正しくないとき（login）・続けて失敗したとき（throttle）は、バナーに文を出す
 const FIELDS = ['member_code', 'password'] as const;
 
 type Props = {
@@ -64,8 +64,10 @@ export default function Login({ status }: Props) {
                                         placeholder="例：0001"
                                         inputMode="numeric"
                                         maxLength={4}
+                                        // 打ち直したら、この欄のエラーと「会員番号またはパスワードが正しくありません。」を消す
+                                        // （続けて失敗したときの throttle は、待つ秒数を知らせるので消さない）
                                         onChange={() =>
-                                            clearErrors('member_code')
+                                            clearErrors('member_code', 'login')
                                         }
                                         {...fieldErrorProps(
                                             'member_code',
@@ -86,7 +88,9 @@ export default function Login({ status }: Props) {
                                         required
                                         tabIndex={2}
                                         autoComplete="current-password"
-                                        onChange={() => clearErrors('password')}
+                                        onChange={() =>
+                                            clearErrors('password', 'login')
+                                        }
                                         {...fieldErrorProps(
                                             'password',
                                             errors.password,

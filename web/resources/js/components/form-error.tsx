@@ -93,7 +93,9 @@ export function FormErrorSummary({
                 <div
                     role="alert"
                     data-form-error-summary
-                    className="rounded-lg border border-status-absent bg-status-absent-bg px-3 py-2.5 text-sm text-status-absent-text"
+                    // 欄に結び付かないエラーだけのとき、保存したあとにカーソルを置けるようにする（Tab では止まらない）
+                    tabIndex={-1}
+                    className="rounded-lg border border-status-absent bg-status-absent-bg px-3 py-2.5 text-sm text-status-absent-text outline-none"
                 >
                     {fieldCount > 0 && (
                         <p>入力内容を確認してください（{fieldCount}件）</p>
@@ -109,7 +111,7 @@ export function FormErrorSummary({
 
 /**
  * フォームを送ったあと（submit のあと）にエラーが出たら、上から見て最初のエラーの欄へ移る。
- * 欄のエラーが無く、欄に結び付かないエラーだけのときは、バナーが見えるところまで移る。
+ * 欄のエラーが無く、欄に結び付かないエラーだけのときは、バナーまで移り、バナーにカーソルを置く（読み上げソフトが文を読む）。
  * 入力し直して clearErrors() したときは動かない（submit のあとの1回だけ）
  */
 function useMoveToFirstErrorAfterSubmit(
@@ -156,6 +158,7 @@ function useMoveToFirstErrorAfterSubmit(
         if (summary) {
             submitted.current = false;
             scrollToTop(summary);
+            summary.focus({ preventScroll: true });
         }
     }, [anchor, errors]);
 }
