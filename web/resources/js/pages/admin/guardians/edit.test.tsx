@@ -112,7 +112,7 @@ describe('保護者の編集画面', () => {
             screen
                 .getByRole('link', { name: /佐藤 はると/ })
                 .getAttribute('href'),
-        ).toBe('/admin/students/10/edit?from=guardian');
+        ).toBe('/admin/students/10/edit?from=guardian&guardian=1');
     });
 
     it('退会した生徒には「退会」のバッジを付け、「＋ 生徒を追加」でこの保護者を選んだ登録画面へ進む', () => {

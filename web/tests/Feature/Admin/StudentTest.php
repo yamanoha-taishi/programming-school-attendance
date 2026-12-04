@@ -138,7 +138,7 @@ class StudentTest extends TestCase
         $response->assertInertia(fn (Assert $page) => $page
             ->component('admin/students/create')
             ->where('guardianId', $other->id)
-            ->where('from', 'guardian')
+            ->where('fromGuardianId', $other->id)
             ->where('capacity', 6)
             ->has('guardians', 2)
             ->where('guardians.0.id', $this->guardian->id)
@@ -197,12 +197,16 @@ class StudentTest extends TestCase
         $this->assertNull($student->withdrawn_on);
     }
 
-    public function test_store_from_guardian_returns_to_the_guardian_edit_page()
+    public function test_store_from_guardian_returns_to_the_guardian_it_was_opened_from()
     {
-        $response = $this->actingAs($this->staff, 'staff')
-            ->post(route('admin.students.store', ['from' => 'guardian']), $this->validInput());
+        // 保護者2の編集画面から開き、保護者を佐藤 陽子さんに選び直して保存しても、開いた元の保護者2に戻る
+        $other = Guardian::factory()->create(['member_code' => '0002']);
 
-        $response->assertRedirect(route('admin.guardians.edit', $this->guardian));
+        $response = $this->actingAs($this->staff, 'staff')
+            ->post(route('admin.students.store', ['from' => 'guardian', 'guardian' => $other->id]), $this->validInput());
+
+        $response->assertRedirect(route('admin.guardians.edit', $other));
+        $this->assertSame($this->guardian->id, Student::sole()->guardian_id);
     }
 
     public function test_store_requires_guardian_grade_class_and_section()
@@ -319,7 +323,7 @@ class StudentTest extends TestCase
 
     // ---- 編集 ----
 
-    public function test_edit_page_shows_student_and_upcoming_attendance_count()
+    public function test_edit_page_shows_student_and_upcoming_attendance_dates()
     {
         $student = $this->createStudent('A1', '火', 'A1', [
             'name' => '佐藤 はると',
@@ -332,7 +336,7 @@ class StudentTest extends TestCase
         $this->createAttendance($student, '2026-12-02');
         $this->createAttendance($student, '2026-12-08');
 
-        $response = $this->actingAs($this->staff, 'staff')->get(route('admin.students.edit', ['student' => $student, 'from' => 'guardian']));
+        $response = $this->actingAs($this->staff, 'staff')->get(route('admin.students.edit', ['student' => $student, 'from' => 'guardian', 'guardian' => $this->guardian->id]));
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('admin/students/edit')
@@ -345,9 +349,9 @@ class StudentTest extends TestCase
             ->where('student.leave_until', '2027-03')
             ->where('student.withdrawn_on', '2027-03-31')
             ->where('student.withdrawn', false)
-            // 今日以降の授業回の記録（今日の分を含む）
-            ->where('upcomingAttendanceCount', 2)
-            ->where('from', 'guardian')
+            // 今日以降の授業回の記録の日付（今日の分を含む。古い順）
+            ->where('upcomingAttendanceDates', ['2026-12-02', '2026-12-08'])
+            ->where('fromGuardianId', $this->guardian->id)
             ->where('withdrawalMonthEnds.0', '2026-11-30')
             ->where('withdrawalMonthEnds.13', '2027-12-31')
             ->where('withdrawalRange', ['2026-11-30', '2027-12-31']));
@@ -453,8 +457,25 @@ class StudentTest extends TestCase
         $this->assertSame('2026-09-30', $student->withdrawn_on?->toDateString());
     }
 
-    public function test_update_from_guardian_returns_to_the_guardian_edit_page()
+    public function test_update_from_guardian_returns_to_the_guardian_it_was_opened_from()
     {
+        // 佐藤 陽子さんの編集画面から開き、保護者を別の人に変えて保存しても、開いた元の佐藤 陽子さんに戻る
+        $student = $this->createStudent('A1', '火', 'A1');
+        $other = Guardian::factory()->create(['member_code' => '0002']);
+
+        $this->actingAs($this->staff, 'staff')
+            ->patch(
+                route('admin.students.update', ['student' => $student, 'from' => 'guardian', 'guardian' => $this->guardian->id]),
+                $this->inputFor($student, ['guardian_id' => $other->id]),
+            )
+            ->assertRedirect(route('admin.guardians.edit', $this->guardian));
+
+        $this->assertSame($other->id, $student->refresh()->guardian_id);
+    }
+
+    public function test_update_from_guardian_without_guardian_id_returns_to_the_students_guardian()
+    {
+        // 元の保護者の ID が無いときは、生徒の（保存したあとの）保護者の編集画面に戻る
         $student = $this->createStudent('A1', '火', 'A1');
 
         $this->actingAs($this->staff, 'staff')
@@ -543,7 +564,7 @@ class StudentTest extends TestCase
         $student = $this->createStudent('A1', '火', 'A1');
 
         $this->actingAs($this->staff, 'staff')
-            ->delete(route('admin.students.destroy', ['student' => $student, 'from' => 'guardian']))
+            ->delete(route('admin.students.destroy', ['student' => $student, 'from' => 'guardian', 'guardian' => $this->guardian->id]))
             ->assertRedirect(route('admin.guardians.edit', $this->guardian));
     }
 

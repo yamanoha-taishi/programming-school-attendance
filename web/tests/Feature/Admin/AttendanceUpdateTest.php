@@ -321,6 +321,41 @@ class AttendanceUpdateTest extends TestCase
         ]);
     }
 
+    public function test_makeup_lesson_after_the_withdrawal_date_is_rejected()
+    {
+        // 10/3を休んで10/7に振替の予定。10/5で退会するので、10/7の補講先は選べない
+        $lesson = $this->createLesson('2026-10-03', 'B', 'B1');
+        $makeupLesson = $this->createLesson('2026-10-07', 'B', 'B1', '水');
+        $student = $this->createStudent('B', 'B1');
+        $student->update(['withdrawn_on' => '2026-10-05']);
+
+        $response = $this->patchAttendance($lesson, $student, [
+            'status' => '欠席',
+            'makeup_type' => '振替',
+            'makeup_lesson_id' => $makeupLesson->id,
+        ]);
+
+        $response->assertSessionHasErrors(['makeup_lesson_id' => '退会日より後の授業回は、補講先に選べません。']);
+        $this->assertDatabaseCount('attendances', 0);
+    }
+
+    public function test_makeup_lesson_on_the_withdrawal_date_is_recorded()
+    {
+        // 退会日の当日の授業回は、まだ在籍しているので補講先に選べる
+        $lesson = $this->createLesson('2026-10-03', 'B', 'B1');
+        $makeupLesson = $this->createLesson('2026-10-07', 'B', 'B1', '水');
+        $student = $this->createStudent('B', 'B1');
+        $student->update(['withdrawn_on' => '2026-10-07']);
+
+        $this->patchAttendance($lesson, $student, [
+            'status' => '欠席',
+            'makeup_type' => '振替',
+            'makeup_lesson_id' => $makeupLesson->id,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('attendances', ['student_id' => $student->id, 'makeup_lesson_id' => $makeupLesson->id]);
+    }
+
     public function test_absent_with_catch_up_in_another_section_is_recorded()
     {
         // 特別な調整：土曜の生徒が、同じクラスの木曜（ここでは水曜B）の回で30分前補講を受ける。曜日は問わない

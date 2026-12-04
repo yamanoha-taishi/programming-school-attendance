@@ -172,6 +172,14 @@ describe('生徒一覧画面', () => {
         expect(screen.queryByText(/全0件/)).toBeNull();
     });
 
+    it('在籍中の生徒が0人で退会した生徒だけいるときは「在籍中の生徒はいません」と「退会者」を出す', () => {
+        renderIndex({ students: [], total: 0, withdrawnTotal: 2 });
+
+        expect(screen.getByText('在籍中の生徒はいません')).toBeTruthy();
+        expect(screen.queryByText('生徒はまだ登録されていません')).toBeNull();
+        expect(screen.getByRole('link', { name: /退会者 2件/ })).toBeTruthy();
+    });
+
     it('退会した生徒の画面で検索すると、?status=withdrawn を残したまま読み直す', async () => {
         const user = userEvent.setup();
         renderIndex({ status: 'withdrawn', withdrawnTotal: 1 });

@@ -103,14 +103,17 @@ function student(overrides: Partial<StudentDetail> = {}): StudentDetail {
 
 function renderEdit(
     detail: StudentDetail = student(),
-    props: { upcomingAttendanceCount?: number; from?: 'guardian' | null } = {},
+    props: {
+        upcomingAttendanceDates?: string[];
+        fromGuardianId?: number | null;
+    } = {},
 ) {
     return render(
         <StudentsEdit
             {...options}
             student={detail}
-            upcomingAttendanceCount={props.upcomingAttendanceCount ?? 0}
-            from={props.from ?? null}
+            upcomingAttendanceDates={props.upcomingAttendanceDates ?? []}
+            fromGuardianId={props.fromGuardianId ?? null}
             withdrawalMonthEnds={['2026-11-30', '2026-12-31', '2027-01-31']}
             withdrawalRange={['2026-11-30', '2027-01-31']}
             today={TODAY}
@@ -146,7 +149,7 @@ describe('生徒の編集画面', () => {
     it('曜日・時間に人数を出し、満員の回は選べない。今の回は、満員でも自分を数えて選んだまま', () => {
         renderEdit();
 
-        const group = screen.getByRole('radiogroup', { name: '曜日・時間' });
+        const group = screen.getByRole('radiogroup', { name: /^曜日・時間/ });
         const tuesday = within(group).getByRole('radio', { name: /火曜/ });
         const friday = within(group).getByRole('radio', { name: /金曜/ });
         const saturday = within(group).getByRole('radio', { name: /土曜/ });
@@ -161,7 +164,7 @@ describe('生徒の編集画面', () => {
 
     it('曜日・時間を変えたとき、これからの記録があればお知らせを出す', async () => {
         const user = userEvent.setup();
-        renderEdit(student(), { upcomingAttendanceCount: 1 });
+        renderEdit(student(), { upcomingAttendanceDates: ['2026-12-08'] });
 
         expect(screen.queryByText(/これからの欠席連絡など/)).toBeNull();
 
@@ -237,7 +240,7 @@ describe('生徒の編集画面', () => {
 
     it('保存すると、保護者の編集画面から来たときは from=guardian を付けて送る', async () => {
         const user = userEvent.setup();
-        renderEdit(student(), { from: 'guardian' });
+        renderEdit(student(), { fromGuardianId: 1 });
 
         expect(
             screen.getByRole('link', { name: '戻る' }).getAttribute('href'),
@@ -246,10 +249,79 @@ describe('生徒の編集画面', () => {
         await user.click(screen.getByRole('button', { name: '保存' }));
 
         expect(router.patch).toHaveBeenCalledWith(
-            '/admin/students/10?from=guardian',
+            '/admin/students/10?from=guardian&guardian=1',
             expect.objectContaining({ section_id: 3, withdrawn_on: '' }),
             expect.anything(),
         );
+    });
+
+    it('保護者の編集画面から開いた生徒の保護者を変えても、戻り先は開いた元の保護者', async () => {
+        const user = userEvent.setup();
+        // 開いた元は保護者1。生徒の保護者は、すでに保護者2に変えて保存してある
+        renderEdit(student({ guardian_id: 2 }), { fromGuardianId: 1 });
+
+        expect(
+            screen.getByRole('link', { name: '戻る' }).getAttribute('href'),
+        ).toBe('/admin/guardians/1/edit');
+        expect(
+            screen
+                .getByRole('link', { name: 'キャンセル' })
+                .getAttribute('href'),
+        ).toBe('/admin/guardians/1/edit');
+
+        await user.click(screen.getByRole('button', { name: '保存' }));
+
+        expect(router.patch).toHaveBeenCalledWith(
+            '/admin/students/10?from=guardian&guardian=1',
+            expect.objectContaining({ guardian_id: 2 }),
+            expect.anything(),
+        );
+    });
+
+    it('「… 日付を指定する」で日を選ばずに保存すると、送らずに「退会日を選んでください。」を出す', async () => {
+        const user = userEvent.setup();
+        renderEdit(student({ withdrawn_on: '2026-12-31' }));
+
+        await user.click(screen.getByRole('combobox', { name: /退会日/ }));
+        await user.click(
+            screen.getByRole('option', { name: '… 日付を指定する' }),
+        );
+        await user.click(screen.getByRole('button', { name: '保存' }));
+
+        expect(screen.getByRole('alert').textContent).toContain(
+            '退会日を選んでください。',
+        );
+        expect(router.patch).not.toHaveBeenCalled();
+
+        // 日を選ぶとエラーが消え、送れる
+        await user.click(screen.getByRole('button', { name: '12月20日' }));
+        expect(screen.queryByRole('alert')).toBeNull();
+        await user.click(screen.getByRole('button', { name: '保存' }));
+
+        expect(router.patch).toHaveBeenCalledWith(
+            '/admin/students/10',
+            expect.objectContaining({ withdrawn_on: '2026-12-20' }),
+            expect.anything(),
+        );
+    });
+
+    it('退会日より後に今日以降の記録があれば、その件数でお知らせを出す（授業の変更とは別の文）', async () => {
+        const user = userEvent.setup();
+        renderEdit(student(), {
+            upcomingAttendanceDates: ['2026-12-08', '2026-12-15', '2027-01-12'],
+        });
+
+        expect(screen.queryByText(/退会日より後に/)).toBeNull();
+
+        await user.click(screen.getByRole('combobox', { name: /退会日/ }));
+        await user.click(screen.getByRole('option', { name: '2026年12月末' }));
+
+        expect(
+            screen.getByText(
+                '退会日より後に、欠席連絡などが1件あります。出席記録・一覧に出なくなります。',
+            ),
+        ).toBeTruthy();
+        expect(screen.queryByText(/今の曜日・時間に/)).toBeNull();
     });
 
     it('休会の開始月は「未設定」「… もっと前の月」の下に、先月からの月を古い順に並べる', async () => {
@@ -361,9 +433,9 @@ describe('生徒の編集画面', () => {
         expect(
             screen.getByRole('combobox', { name: /退会日/ }).textContent,
         ).toContain('日付を指定する');
-        const field = screen.getByRole('button', { name: '退会日の日付' });
+        const field = screen.getByRole('button', { name: /^退会日：/ });
 
-        expect(field.textContent).toBe('2026年12月15日（火）');
+        expect(field.textContent).toBe('退会日：2026年12月15日（火）');
         // 保存した日があるときは、カレンダーを閉じた状態で出す
         expect(
             screen.queryByRole('group', { name: '退会日を選ぶ' }),
@@ -382,7 +454,7 @@ describe('生徒の編集画面', () => {
         expect(
             screen.queryByRole('group', { name: '退会日を選ぶ' }),
         ).toBeNull();
-        expect(field.textContent).toBe('2026年12月20日（日）');
+        expect(field.textContent).toBe('退会日：2026年12月20日（日）');
     });
 
     it('「… 日付を指定する」を選んだ直後は、空の日付の欄の下にカレンダーを開いて出す', async () => {
@@ -395,8 +467,8 @@ describe('生徒の編集画面', () => {
         );
 
         expect(
-            screen.getByRole('button', { name: '退会日の日付' }).textContent,
-        ).toBe('日付を選ぶ');
+            screen.getByRole('button', { name: /^退会日：/ }).textContent,
+        ).toBe('退会日：日付を選ぶ');
         expect(
             screen.getByRole('group', { name: '退会日を選ぶ' }),
         ).toBeTruthy();
@@ -475,7 +547,13 @@ describe('生徒の登録画面', () => {
     });
 
     it('退会・削除を出さず、授業クラスを選ぶまでは曜日・時間を出さない', () => {
-        render(<StudentsCreate {...options} guardianId={null} from={null} />);
+        render(
+            <StudentsCreate
+                {...options}
+                guardianId={null}
+                fromGuardianId={null}
+            />,
+        );
 
         expect(screen.queryByRole('heading', { name: '退会' })).toBeNull();
         expect(
@@ -489,7 +567,9 @@ describe('生徒の登録画面', () => {
 
     it('保護者の編集画面から来たときは、その保護者を選んだ状態で始め、退会日を送らずに from=guardian で保存する', async () => {
         const user = userEvent.setup();
-        render(<StudentsCreate {...options} guardianId={2} from="guardian" />);
+        render(
+            <StudentsCreate {...options} guardianId={2} fromGuardianId={2} />,
+        );
 
         expect(screen.getByText('鈴木 大輔')).toBeTruthy();
         expect(
@@ -500,7 +580,7 @@ describe('生徒の登録画面', () => {
 
         const [url, data] = vi.mocked(router.post).mock.calls[0];
 
-        expect(url).toBe('/admin/students?from=guardian');
+        expect(url).toBe('/admin/students?from=guardian&guardian=2');
         expect(data).toHaveProperty('guardian_id', 2);
         expect(data).not.toHaveProperty('withdrawn_on');
     });
