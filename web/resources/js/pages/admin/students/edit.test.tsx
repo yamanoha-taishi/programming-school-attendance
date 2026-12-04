@@ -329,6 +329,33 @@ describe('生徒の編集画面', () => {
         );
     });
 
+    it('保護者を選んだ状態で保護者のエラーが返ると、「変更」のボタンを赤い枠にして文とつなぎ、カーソルを移す', async () => {
+        const user = userEvent.setup();
+        // 選んだ保護者が保存の直前に削除されたときなど
+        vi.mocked(router.patch).mockImplementation((_url, _data, options) => {
+            options?.onError?.({
+                guardian_id: '選んだ保護者は見つかりません。',
+            });
+            options?.onFinish?.(
+                {} as Parameters<
+                    NonNullable<NonNullable<typeof options>['onFinish']>
+                >[0],
+            );
+        });
+        renderEdit();
+
+        await user.click(screen.getByRole('button', { name: '保存' }));
+
+        const change = screen.getByRole('button', { name: '保護者を変更' });
+        expect(change.getAttribute('aria-invalid')).toBe('true');
+        expect(
+            document.getElementById(
+                change.getAttribute('aria-describedby') ?? '',
+            )?.textContent,
+        ).toBe('選んだ保護者は見つかりません。');
+        expect(document.activeElement).toBe(change);
+    });
+
     it('保存してエラーが返ると、欄の下に文を出し、バナーは件数と欄に結び付かない文だけにして、最初のエラーの欄にカーソルを置く', async () => {
         const user = userEvent.setup();
         // サーバーが入力チェックのエラーを返したときの動き（Inertia の useForm に onError を呼ばせる）
