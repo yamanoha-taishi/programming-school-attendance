@@ -184,11 +184,7 @@ class StudentController extends Controller
         $validated = $request->validate([
             'grade' => ['required', Rule::in(Student::GRADES)],
             ...StudentRequest::placementRules(),
-        ], [
-            'grade.required' => '学年を選んでください。',
-            'school_class_id.required' => '授業クラスを選んでください。',
-            'section_id.required' => '曜日・時間を選んでください。',
-        ], [
+        ], StudentRequest::placementMessages(), [
             'grade' => '学年',
             'school_class_id' => '授業クラス',
             'section_id' => '曜日・時間',

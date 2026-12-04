@@ -4,6 +4,11 @@ import { useState } from 'react';
 import type { FormEvent, MouseEvent } from 'react';
 import ConfirmDialog from '@/components/admin/confirm-dialog';
 import FieldLabel from '@/components/field-label';
+import {
+    FieldError,
+    FormErrorSummary,
+    fieldErrorProps,
+} from '@/components/form-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import type { GuardianFormData } from '@/types';
@@ -48,6 +53,9 @@ export function useUnsavedChangesGuard(isDirty: boolean) {
     return { guard, dialog };
 }
 
+// 欄のあるエラーのキー。ほかのキー（会員番号を使い切った、など）は、バナーに文を出す
+const FIELDS = ['name', 'name_kana', 'email'] as const;
+
 // 保護者の登録・編集の入力欄（名前・名前カナ・メールアドレス）と、［キャンセル］［保存］
 export default function GuardianForm({
     form,
@@ -60,9 +68,13 @@ export default function GuardianForm({
     cancelHref: string;
     onCancelClick: (event: MouseEvent) => void;
 }) {
-    const messages = Object.values(form.errors).filter(
-        (message): message is string => Boolean(message),
-    );
+    const { errors } = form;
+
+    // 欄を入力し直したら、その欄のエラーを消す
+    function update(key: keyof GuardianFormData, value: string) {
+        form.setData(key, value);
+        form.clearErrors(key);
+    }
 
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
@@ -71,17 +83,7 @@ export default function GuardianForm({
 
     return (
         <form onSubmit={submit} noValidate className="grid gap-5">
-            {messages.length > 0 && (
-                <div
-                    id="guardian-form-error"
-                    role="alert"
-                    className="rounded-lg border border-status-absent bg-status-absent-bg px-3 py-2.5 text-sm text-status-absent-text"
-                >
-                    {messages.map((message) => (
-                        <p key={message}>{message}</p>
-                    ))}
-                </div>
-            )}
+            <FormErrorSummary errors={errors} fields={FIELDS} />
 
             <div className="grid gap-2">
                 <FieldLabel htmlFor="name" required>
@@ -91,14 +93,13 @@ export default function GuardianForm({
                     id="name"
                     name="name"
                     value={form.data.name}
-                    onChange={(event) =>
-                        form.setData('name', event.target.value)
-                    }
+                    onChange={(event) => update('name', event.target.value)}
                     required
                     autoComplete="off"
                     placeholder="例：佐藤 陽子"
-                    aria-invalid={form.errors.name ? true : undefined}
+                    {...fieldErrorProps('name', errors.name)}
                 />
+                <FieldError inputId="name" message={errors.name} />
             </div>
 
             <div className="grid gap-2">
@@ -108,12 +109,13 @@ export default function GuardianForm({
                     name="name_kana"
                     value={form.data.name_kana}
                     onChange={(event) =>
-                        form.setData('name_kana', event.target.value)
+                        update('name_kana', event.target.value)
                     }
                     autoComplete="off"
                     placeholder="例：サトウ ヨウコ"
-                    aria-invalid={form.errors.name_kana ? true : undefined}
+                    {...fieldErrorProps('name_kana', errors.name_kana)}
                 />
+                <FieldError inputId="name_kana" message={errors.name_kana} />
             </div>
 
             <div className="grid gap-2">
@@ -124,14 +126,12 @@ export default function GuardianForm({
                     type="email"
                     inputMode="email"
                     value={form.data.email}
-                    onChange={(event) =>
-                        form.setData('email', event.target.value)
-                    }
+                    onChange={(event) => update('email', event.target.value)}
                     autoComplete="off"
                     placeholder="未登録"
-                    aria-invalid={form.errors.email ? true : undefined}
-                    aria-describedby="email-help"
+                    {...fieldErrorProps('email', errors.email, 'email-help')}
                 />
+                <FieldError inputId="email" message={errors.email} />
                 <p id="email-help" className="text-sm text-muted-foreground">
                     登録しない場合は、保護者が初めてログインしたあとに自分で登録できます。
                 </p>

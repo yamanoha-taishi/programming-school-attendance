@@ -2,6 +2,11 @@ import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 import SectionPicker from '@/components/admin/section-picker';
 import FieldLabel from '@/components/field-label';
+import {
+    FieldError,
+    FormErrorSummary,
+    fieldErrorProps,
+} from '@/components/form-error';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -25,6 +30,9 @@ type RejoinFormData = {
     school_class_id: number | null;
     section_id: number | null;
 };
+
+// 欄のあるエラーのキー。ほかのキー（「この生徒は退会していません」など）は、バナーに文を出す
+const FIELDS = ['grade', 'school_class_id', 'section_id'] as const;
 
 /**
  * 退会した生徒の再入会。学年・授業クラス・曜日・時間を選び直す（デザイントークン定義書「再入会のダイアログ」）。
@@ -56,9 +64,6 @@ export default function RejoinDialog({
 }) {
     const form = useForm<RejoinFormData>(initial);
     const { data, setData, errors } = form;
-    const messages = Object.values(errors).filter(
-        (message): message is string => Boolean(message),
-    );
     const schoolClass = schoolClasses.find(
         (item) => item.id === data.school_class_id,
     );
@@ -75,6 +80,7 @@ export default function RejoinDialog({
             school_class_id: id,
             section_id: keepSection ? current.section_id : null,
         }));
+        form.clearErrors('school_class_id');
     }
 
     function submit(event: FormEvent<HTMLFormElement>) {
@@ -112,16 +118,7 @@ export default function RejoinDialog({
                 </DialogDescription>
 
                 <form onSubmit={submit} noValidate className="grid gap-4">
-                    {messages.length > 0 && (
-                        <div
-                            role="alert"
-                            className="rounded-lg border border-status-absent bg-status-absent-bg px-3 py-2.5 text-sm text-status-absent-text"
-                        >
-                            {messages.map((message) => (
-                                <p key={message}>{message}</p>
-                            ))}
-                        </div>
-                    )}
+                    <FormErrorSummary errors={errors} fields={FIELDS} />
 
                     <div className="grid gap-2">
                         <FieldLabel htmlFor="rejoin-grade" required>
@@ -129,9 +126,19 @@ export default function RejoinDialog({
                         </FieldLabel>
                         <Select
                             value={data.grade}
-                            onValueChange={(value) => setData('grade', value)}
+                            onValueChange={(value) => {
+                                setData('grade', value);
+                                form.clearErrors('grade');
+                            }}
                         >
-                            <SelectTrigger id="rejoin-grade" className="w-full">
+                            <SelectTrigger
+                                id="rejoin-grade"
+                                className="w-full"
+                                {...fieldErrorProps(
+                                    'rejoin-grade',
+                                    errors.grade,
+                                )}
+                            >
                                 <SelectValue placeholder="選んでください" />
                             </SelectTrigger>
                             <SelectContent>
@@ -142,6 +149,10 @@ export default function RejoinDialog({
                                 ))}
                             </SelectContent>
                         </Select>
+                        <FieldError
+                            inputId="rejoin-grade"
+                            message={errors.grade}
+                        />
                     </div>
 
                     <div className="grid gap-2">
@@ -159,6 +170,10 @@ export default function RejoinDialog({
                             <SelectTrigger
                                 id="rejoin-school-class"
                                 className="w-full"
+                                {...fieldErrorProps(
+                                    'rejoin-school-class',
+                                    errors.school_class_id,
+                                )}
                             >
                                 <SelectValue placeholder="選んでください" />
                             </SelectTrigger>
@@ -173,6 +188,10 @@ export default function RejoinDialog({
                                 ))}
                             </SelectContent>
                         </Select>
+                        <FieldError
+                            inputId="rejoin-school-class"
+                            message={errors.school_class_id}
+                        />
                     </div>
 
                     <div className="grid gap-2">
@@ -189,9 +208,12 @@ export default function RejoinDialog({
                             labelledBy="rejoin-section-label"
                             sections={schoolClass?.sections ?? null}
                             value={data.section_id}
-                            onChange={(id) => setData('section_id', id)}
+                            onChange={(id) => {
+                                setData('section_id', id);
+                                form.clearErrors('section_id');
+                            }}
                             capacity={capacity}
-                            invalid={Boolean(errors.section_id)}
+                            error={errors.section_id}
                         />
                     </div>
 

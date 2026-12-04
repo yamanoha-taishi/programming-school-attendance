@@ -155,11 +155,35 @@ class StudentRequest extends FormRequest
         return [
             'name_kana.regex' => '名前カナは全角カタカナで入力してください。',
             'guardian_id.required' => '保護者を選んでください。',
-            'grade.required' => '学年を選んでください。',
-            'school_class_id.required' => '授業クラスを選んでください。',
-            'section_id.required' => '曜日・時間を選んでください。',
+            // 選んだ保護者が、保存の直前にほかの人に削除されたとき
+            'guardian_id.exists' => '選んだ保護者は削除されています。保護者を選び直してください。',
+            'guardian_id.integer' => '保護者は、一覧の中から選んでください。',
+            'gender.in' => '性別は、選択肢の中から選んでください。',
+            ...self::placementMessages(),
             'leave_from.in' => '休会の開始月は、選択肢の中から選んでください。',
+            'leave_from.date_format' => '休会の開始月は、選択肢の中から選んでください。',
             'leave_until.in' => '休会の終了月は、選択肢の中から選んでください。',
+            'leave_until.date_format' => '休会の終了月は、選択肢の中から選んでください。',
+            'withdrawn_on.date_format' => '退会日は、選択肢の中から選んでください。',
+        ];
+    }
+
+    /**
+     * 学年・授業クラス・授業実施単位を選ぶ欄の文（登録・編集・再入会で共通）。
+     * 選ぶ欄なので、選択肢に無い値（削除された授業クラスなど）が来たときも「選んでください」の形にする
+     *
+     * @return array<string, string>
+     */
+    public static function placementMessages(): array
+    {
+        return [
+            'grade.required' => '学年を選んでください。',
+            'grade.in' => '学年は、選択肢の中から選んでください。',
+            'school_class_id.required' => '授業クラスを選んでください。',
+            'school_class_id.integer' => '授業クラスは、選択肢の中から選んでください。',
+            'school_class_id.exists' => '選んだ授業クラスは削除されています。授業クラスを選び直してください。',
+            'section_id.required' => '曜日・時間を選んでください。',
+            'section_id.integer' => '曜日・時間は、選択肢の中から選んでください。',
         ];
     }
 

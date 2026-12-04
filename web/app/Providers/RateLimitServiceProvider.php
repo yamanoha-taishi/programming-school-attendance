@@ -58,8 +58,10 @@ class RateLimitServiceProvider extends ServiceProvider
             // 上限を超えたときは429のエラーページではなく、ほかのログイン
             // エラーと同じくエラーメッセージ付きでログイン画面に戻す
             // （Inertiaは通常のHTMLページを受け取るとモーダルで表示してしまうため）。
+            // 欄に結び付かないエラーなので throttle に付ける（画面ではバナーに文を出す）。
+            // ログインの失敗（login）と分けるのは、欄を打ち直したときに login だけを消すため。
             $tooManyAttempts = fn (Request $request, array $headers) => back()->withErrors([
-                'member_code' => __('auth.throttle', ['seconds' => $headers['Retry-After']]),
+                'throttle' => __('auth.throttle', ['seconds' => $headers['Retry-After']]),
             ]);
 
             // ThrottleRequestsのaddHeaders()は「既存のX-RateLimit-Remaining
@@ -80,10 +82,10 @@ class RateLimitServiceProvider extends ServiceProvider
             $throttleKey = Str::transliterate(Str::lower(is_string($rawEmail) ? $rawEmail : '')).'|'.$request->ip();
 
             // 上限を超えたときは429のエラーページではなく、エラーメッセージ付きで
-            // 申請画面に戻す（画面のエラーバナーはerrors.emailを表示する）。
+            // 申請画面に戻す。欄に結び付かないエラーなので throttle に付ける（画面ではバナーに文を出す）。
             return Limit::perMinute(5)->by($throttleKey)->response(
                 fn (Request $request, array $headers) => back()->withErrors([
-                    'email' => __('auth.reset_throttle', ['seconds' => $headers['Retry-After']]),
+                    'throttle' => __('auth.reset_throttle', ['seconds' => $headers['Retry-After']]),
                 ])
             );
         });
@@ -91,10 +93,10 @@ class RateLimitServiceProvider extends ServiceProvider
         RateLimiter::for('reset-password', function (Request $request) {
             // 上限を超えたときは429のエラーページではなく、エラーメッセージ付きで
             // 再設定画面に戻す。errors.emailは「リンクが無効・期限切れ」の表示
-            // （再設定メールをもう一度送るリンク）に使っているため、passwordに付ける。
+            // （再設定メールをもう一度送るリンク）に使っているため、throttleに付ける（画面ではバナーに文を出す）。
             return Limit::perMinute(5)->by($request->ip())->response(
                 fn (Request $request, array $headers) => back()->withErrors([
-                    'password' => __('auth.reset_throttle', ['seconds' => $headers['Retry-After']]),
+                    'throttle' => __('auth.reset_throttle', ['seconds' => $headers['Retry-After']]),
                 ])
             );
         });

@@ -1,3 +1,4 @@
+import { FieldError, fieldErrorProps } from '@/components/form-error';
 import { cn } from '@/lib/utils';
 import type { SectionOption } from '@/types';
 
@@ -15,7 +16,7 @@ export default function SectionPicker({
     onChange,
     capacity,
     ownSectionId = null,
-    invalid = false,
+    error,
 }: {
     name: string;
     // ラジオの並びの id と、それを名付けるラベルの id（ラベル「曜日・時間」と aria-labelledby でつなぐ）
@@ -28,7 +29,8 @@ export default function SectionPicker({
     capacity: number;
     // 編集している生徒が今いる回。その生徒自身も数に入っているので、満員でも選んだままにできる
     ownSectionId?: number | null;
-    invalid?: boolean;
+    // エラーの文（ラジオの並びのすぐ下に出す）
+    error?: string;
 }) {
     return (
         <div className="grid gap-2">
@@ -41,7 +43,7 @@ export default function SectionPicker({
                     id={id}
                     role="radiogroup"
                     aria-labelledby={labelledBy}
-                    aria-invalid={invalid || undefined}
+                    {...fieldErrorProps(id, error)}
                     className="grid gap-2"
                 >
                     {sections.map((section) => {
@@ -112,6 +114,7 @@ export default function SectionPicker({
                     })}
                 </div>
             )}
+            <FieldError inputId={id} message={error} />
             <p className="text-sm text-muted-foreground">
                 1つの回の定員は{capacity}名です。満員の回は選べません。
             </p>

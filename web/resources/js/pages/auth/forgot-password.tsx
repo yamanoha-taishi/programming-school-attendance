@@ -1,4 +1,9 @@
 import { Form, Head } from '@inertiajs/react';
+import {
+    FieldError,
+    FormErrorSummary,
+    fieldErrorProps,
+} from '@/components/form-error';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,13 +12,16 @@ import { Spinner } from '@/components/ui/spinner';
 import { login } from '@/routes';
 import { email } from '@/routes/password';
 
+// 欄のあるエラーのキー。続けて操作しすぎた（throttle）は、バナーに文を出す
+const FIELDS = ['email'] as const;
+
 export default function ForgotPassword({ status }: { status?: string }) {
     return (
         <>
             <Head title="パスワード再設定" />
 
             <Form {...email.form()} noValidate className="flex flex-col gap-6">
-                {({ processing, errors }) => (
+                {({ processing, errors, clearErrors }) => (
                     <div className="grid gap-6">
                         {status && (
                             <div
@@ -24,15 +32,7 @@ export default function ForgotPassword({ status }: { status?: string }) {
                             </div>
                         )}
 
-                        {errors.email && (
-                            <div
-                                id="forgot-password-error"
-                                role="alert"
-                                className="rounded-lg border border-status-absent bg-status-absent-bg px-3 py-2.5 text-sm text-status-absent-text"
-                            >
-                                <p>{errors.email}</p>
-                            </div>
-                        )}
+                        <FormErrorSummary errors={errors} fields={FIELDS} />
 
                         <div className="grid gap-2">
                             <Label htmlFor="email">メールアドレス</Label>
@@ -43,11 +43,12 @@ export default function ForgotPassword({ status }: { status?: string }) {
                                 required
                                 autoFocus
                                 autoComplete="email"
-                                aria-describedby={
-                                    errors.email
-                                        ? 'forgot-password-error'
-                                        : undefined
-                                }
+                                onChange={() => clearErrors('email')}
+                                {...fieldErrorProps('email', errors.email)}
+                            />
+                            <FieldError
+                                inputId="email"
+                                message={errors.email}
                             />
                         </div>
 
