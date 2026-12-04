@@ -334,7 +334,8 @@ describe('生徒の編集画面', () => {
         // 選んだ保護者が保存の直前に削除されたときなど
         vi.mocked(router.patch).mockImplementation((_url, _data, options) => {
             options?.onError?.({
-                guardian_id: '選んだ保護者は見つかりません。',
+                guardian_id:
+                    '選んだ保護者は削除されています。保護者を選び直してください。',
             });
             options?.onFinish?.(
                 {} as Parameters<
@@ -352,7 +353,7 @@ describe('生徒の編集画面', () => {
             document.getElementById(
                 change.getAttribute('aria-describedby') ?? '',
             )?.textContent,
-        ).toBe('選んだ保護者は見つかりません。');
+        ).toBe('選んだ保護者は削除されています。保護者を選び直してください。');
         expect(document.activeElement).toBe(change);
     });
 
