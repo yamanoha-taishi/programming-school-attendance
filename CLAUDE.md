@@ -78,7 +78,7 @@ bash scripts/check.sh front    # フロントだけ変更したとき
 
 - オレンジは `brand-accent` 系を使う。`bg-accent` はスターターキットのホバー用の薄いグレーなので別物
 - 淡い背景（`-bg`、`-tint`）の上に文字を置くときは、濃い文字色（`-text`）を使う（コントラスト比のため）
-- フォームのエラーは `bg-status-absent-bg` `border-status-absent` `text-status-absent-text` のバナーにする。`text-destructive` は使わない
+- フォームのエラーは `components/form-error.tsx` を使い、欄の下に文（⚠付き・`text-status-absent-text`）、上に件数だけのバナー（`bg-status-absent-bg` `border-status-absent` `text-status-absent-text`）を出す。`text-destructive` は使わない
 - 状態は色だけで示さず、必ずラベルの文字と一緒に出す
 - ライトモードのみ。Webフォントは使わない
 - ボタン・入力欄の高さは44px（`h-11`）が基準
