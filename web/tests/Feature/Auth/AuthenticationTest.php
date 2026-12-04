@@ -56,7 +56,7 @@ class AuthenticationTest extends TestCase
             'password' => 'wrong-password',
         ]);
 
-        $response->assertSessionHasErrors('member_code');
+        $response->assertSessionHasErrors('login');
         $this->assertGuest('guardian');
         $this->assertGuest('staff');
     }
@@ -68,7 +68,7 @@ class AuthenticationTest extends TestCase
             'password' => 'password',
         ]);
 
-        $response->assertSessionHasErrors('member_code');
+        $response->assertSessionHasErrors('login');
         $this->assertGuest('guardian');
         $this->assertGuest('staff');
     }
@@ -274,7 +274,7 @@ class AuthenticationTest extends TestCase
     /**
      * レート制限に達したときに、429のエラーページではなく試行回数超過の
      * エラーメッセージ付きでログイン画面に戻されることを確認する。
-     * member_codeにエラーがあることだけでなく文言まで比較するのは、
+     * loginにエラーがあることだけでなく文言まで比較するのは、
      * 通常のログイン失敗（auth.failed）と区別するため。秒数を60に
      * 固定できるよう、呼び出し側のテストではfreezeTime()しておく。文言は日本語で
      * 比較するため、呼び出し側のテストでロケールを日本語に固定しておく。
@@ -283,7 +283,7 @@ class AuthenticationTest extends TestCase
     {
         $response->assertRedirect(route('login'));
         $response->assertSessionHasErrors([
-            'member_code' => 'ログインの試行回数が上限に達しました。60秒後に再度お試しください。',
+            'login' => 'ログインの試行回数が上限に達しました。60秒後に再度お試しください。',
         ]);
     }
 }

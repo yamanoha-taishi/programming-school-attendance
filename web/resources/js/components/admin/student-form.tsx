@@ -7,6 +7,11 @@ import DayCalendar from '@/components/admin/day-calendar';
 import GuardianPicker from '@/components/admin/guardian-picker';
 import SectionPicker from '@/components/admin/section-picker';
 import FieldLabel, { RequiredBadge } from '@/components/field-label';
+import {
+    FieldError,
+    FormErrorSummary,
+    fieldErrorProps,
+} from '@/components/form-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -36,6 +41,21 @@ const NONE = 'none';
 const CUSTOM = 'custom';
 // 休会の開始月の「もっと前の月」の値
 const EARLIER = 'earlier';
+
+// 欄のあるエラーのキー。ほかのキー（再入会で「この生徒は退会していません」など）は、バナーに文を出す
+const STUDENT_FIELDS = [
+    'name',
+    'name_kana',
+    'grade',
+    'gender',
+    'note',
+    'school_class_id',
+    'section_id',
+    'guardian_id',
+    'leave_from',
+    'leave_until',
+    'withdrawn_on',
+] as const;
 
 // 退会日の選び方（編集で、在籍中の生徒のときだけ）
 export type WithdrawalOptions = {
@@ -76,9 +96,15 @@ export default function StudentForm({
     upcomingAttendanceDates?: UpcomingAttendance[];
 }) {
     const { data, setData, errors } = form;
-    const messages = Object.values(errors).filter(
-        (message): message is string => Boolean(message),
-    );
+
+    // 欄を入力し直したら、その欄のエラーを消す
+    function update<K extends keyof StudentFormData>(
+        key: K,
+        value: StudentFormData[K],
+    ) {
+        setData((current) => ({ ...current, [key]: value }));
+        form.clearErrors(key);
+    }
 
     const schoolClass = options.schoolClasses.find(
         (item) => item.id === data.school_class_id,
@@ -151,20 +177,12 @@ export default function StudentForm({
             school_class_id: id,
             section_id: keepSection ? current.section_id : null,
         }));
+        form.clearErrors('school_class_id');
     }
 
     return (
         <form onSubmit={submit} noValidate className="grid gap-6">
-            {messages.length > 0 && (
-                <div
-                    role="alert"
-                    className="rounded-lg border border-status-absent bg-status-absent-bg px-3 py-2.5 text-sm text-status-absent-text"
-                >
-                    {messages.map((message) => (
-                        <p key={message}>{message}</p>
-                    ))}
-                </div>
-            )}
+            <FormErrorSummary errors={errors} fields={STUDENT_FIELDS} />
 
             <FormSection id="basic" title="基本情報" first>
                 <div className="grid gap-2">
@@ -175,13 +193,12 @@ export default function StudentForm({
                         id="name"
                         name="name"
                         value={data.name}
-                        onChange={(event) =>
-                            setData('name', event.target.value)
-                        }
+                        onChange={(event) => update('name', event.target.value)}
                         autoComplete="off"
                         placeholder="例：佐藤 はると"
-                        aria-invalid={errors.name ? true : undefined}
+                        {...fieldErrorProps('name', errors.name)}
                     />
+                    <FieldError inputId="name" message={errors.name} />
                 </div>
 
                 <div className="grid gap-2">
@@ -193,28 +210,32 @@ export default function StudentForm({
                         name="name_kana"
                         value={data.name_kana}
                         onChange={(event) =>
-                            setData('name_kana', event.target.value)
+                            update('name_kana', event.target.value)
                         }
                         autoComplete="off"
                         placeholder="例：サトウ ハルト"
-                        aria-invalid={errors.name_kana ? true : undefined}
+                        {...fieldErrorProps('name_kana', errors.name_kana)}
+                    />
+                    <FieldError
+                        inputId="name_kana"
+                        message={errors.name_kana}
                     />
                 </div>
 
-                {/* 学年と性別は横に並べる */}
-                <div className="grid grid-cols-2 gap-3">
+                {/* 学年と性別は横に並べる。片方の下にだけエラーの文が出ても、上にそろえたままにする */}
+                <div className="grid grid-cols-2 items-start gap-3">
                     <div className="grid gap-2">
                         <FieldLabel htmlFor="grade" required>
                             学年
                         </FieldLabel>
                         <Select
                             value={data.grade}
-                            onValueChange={(value) => setData('grade', value)}
+                            onValueChange={(value) => update('grade', value)}
                         >
                             <SelectTrigger
                                 id="grade"
                                 className="w-full"
-                                aria-invalid={errors.grade ? true : undefined}
+                                {...fieldErrorProps('grade', errors.grade)}
                             >
                                 <SelectValue placeholder="選んでください" />
                             </SelectTrigger>
@@ -226,19 +247,21 @@ export default function StudentForm({
                                 ))}
                             </SelectContent>
                         </Select>
+                        <FieldError inputId="grade" message={errors.grade} />
                     </div>
                     <div className="grid gap-2">
                         <FieldLabel htmlFor="gender">性別</FieldLabel>
                         <Select
                             value={data.gender === '' ? NONE : data.gender}
                             onValueChange={(value) =>
-                                setData('gender', value === NONE ? '' : value)
+                                update('gender', value === NONE ? '' : value)
                             }
                         >
                             <SelectTrigger
                                 id="gender"
                                 className="w-full data-[unset]:text-text-faint"
                                 data-unset={data.gender === '' || undefined}
+                                {...fieldErrorProps('gender', errors.gender)}
                             >
                                 <SelectValue />
                             </SelectTrigger>
@@ -254,6 +277,7 @@ export default function StudentForm({
                                 ))}
                             </SelectContent>
                         </Select>
+                        <FieldError inputId="gender" message={errors.gender} />
                     </div>
                 </div>
 
@@ -263,12 +287,11 @@ export default function StudentForm({
                         id="note"
                         name="note"
                         value={data.note}
-                        onChange={(event) =>
-                            setData('note', event.target.value)
-                        }
+                        onChange={(event) => update('note', event.target.value)}
                         maxLength={1000}
-                        aria-invalid={errors.note ? true : undefined}
+                        {...fieldErrorProps('note', errors.note)}
                     />
+                    <FieldError inputId="note" message={errors.note} />
                 </div>
             </FormSection>
 
@@ -289,9 +312,10 @@ export default function StudentForm({
                             <SelectTrigger
                                 id="school_class_id"
                                 className="w-full"
-                                aria-invalid={
-                                    errors.school_class_id ? true : undefined
-                                }
+                                {...fieldErrorProps(
+                                    'school_class_id',
+                                    errors.school_class_id,
+                                )}
                             >
                                 <SelectValue placeholder="選んでください" />
                             </SelectTrigger>
@@ -306,6 +330,10 @@ export default function StudentForm({
                                 ))}
                             </SelectContent>
                         </Select>
+                        <FieldError
+                            inputId="school_class_id"
+                            message={errors.school_class_id}
+                        />
                     </div>
 
                     <div className="grid gap-2">
@@ -322,10 +350,10 @@ export default function StudentForm({
                             labelledBy="section_id-label"
                             sections={schoolClass?.sections ?? null}
                             value={data.section_id}
-                            onChange={(id) => setData('section_id', id)}
+                            onChange={(id) => update('section_id', id)}
                             capacity={options.capacity}
                             ownSectionId={original?.sectionId ?? null}
-                            invalid={Boolean(errors.section_id)}
+                            error={errors.section_id}
                         />
                         {placementChanged && upcomingInPlacement > 0 && (
                             <Notice>
@@ -339,18 +367,25 @@ export default function StudentForm({
             )}
 
             <FormSection id="guardian" title="保護者" required>
-                <GuardianPicker
-                    guardians={options.guardians}
-                    value={data.guardian_id}
-                    onChange={(id) => setData('guardian_id', id)}
-                    studentName={data.name}
-                    studentKana={data.name_kana}
-                />
+                <div className="grid gap-2">
+                    <GuardianPicker
+                        guardians={options.guardians}
+                        value={data.guardian_id}
+                        onChange={(id) => update('guardian_id', id)}
+                        studentName={data.name}
+                        studentKana={data.name_kana}
+                        {...fieldErrorProps('guardian_id', errors.guardian_id)}
+                    />
+                    <FieldError
+                        inputId="guardian_id"
+                        message={errors.guardian_id}
+                    />
+                </div>
             </FormSection>
 
             {!withdrawn && (
                 <FormSection id="leave" title="休会">
-                    <div className="grid grid-cols-2 gap-3">
+                    <div className="grid grid-cols-2 items-start gap-3">
                         <LeaveFromField
                             months={options.leaveFromMonths}
                             earlierMonths={options.leaveEarlierMonths}
@@ -361,15 +396,15 @@ export default function StudentForm({
                                 setData('leave_from', value);
                                 form.clearErrors('leave_from');
                             }}
-                            invalid={Boolean(errors.leave_from)}
+                            error={errors.leave_from}
                         />
                         <MonthSelect
                             id="leave_until"
                             label="終了月"
                             months={options.leaveUntilMonths}
                             value={data.leave_until}
-                            onChange={(value) => setData('leave_until', value)}
-                            invalid={Boolean(errors.leave_until)}
+                            onChange={(value) => update('leave_until', value)}
+                            error={errors.leave_until}
                         />
                     </div>
                     <p className="text-sm text-muted-foreground">
@@ -389,7 +424,7 @@ export default function StudentForm({
                             form.clearErrors('withdrawn_on');
                         }}
                         options={withdrawal}
-                        invalid={Boolean(errors.withdrawn_on)}
+                        error={errors.withdrawn_on}
                         upcomingAttendanceDates={upcomingAttendanceDates}
                     />
                 </FormSection>
@@ -486,7 +521,7 @@ function LeaveFromField({
     value,
     earlier,
     onChange,
-    invalid,
+    error,
 }: {
     months: string[];
     // 1年前から先々月まで（古い順）
@@ -495,9 +530,11 @@ function LeaveFromField({
     earlier: boolean;
     // 開始月（"2026-12"。未設定なら空）と、「もっと前の月」を選んでいるか
     onChange: (value: string, earlier: boolean) => void;
-    invalid: boolean;
+    error: string | undefined;
 }) {
     const selectValue = earlier ? EARLIER : value === '' ? NONE : value;
+    // エラーは、選び直す欄（「もっと前の月」を選んでいれば2つ目の select）に付ける
+    const errorProps = fieldErrorProps('leave_from', error);
 
     return (
         <div className="grid content-start gap-2">
@@ -519,7 +556,7 @@ function LeaveFromField({
                     id="leave_from"
                     className="w-full data-[unset]:text-text-faint"
                     data-unset={selectValue === NONE || undefined}
-                    aria-invalid={(invalid && !earlier) || undefined}
+                    {...(earlier ? {} : errorProps)}
                 >
                     <SelectValue>
                         {earlier ? 'もっと前の月' : undefined}
@@ -546,7 +583,7 @@ function LeaveFromField({
                     <SelectTrigger
                         className="w-full"
                         aria-label="もっと前の開始月"
-                        aria-invalid={invalid || undefined}
+                        {...(earlier ? errorProps : {})}
                     >
                         <SelectValue placeholder="月を選ぶ" />
                     </SelectTrigger>
@@ -559,6 +596,7 @@ function LeaveFromField({
                     </SelectContent>
                 </Select>
             )}
+            <FieldError inputId="leave_from" message={error} />
         </div>
     );
 }
@@ -570,14 +608,14 @@ function MonthSelect({
     months,
     value,
     onChange,
-    invalid,
+    error,
 }: {
     id: string;
     label: string;
     months: string[];
     value: string;
     onChange: (value: string) => void;
-    invalid: boolean;
+    error: string | undefined;
 }) {
     return (
         // 隣の開始月の下に2つ目の select が出ても、上にそろえたままにする
@@ -591,7 +629,7 @@ function MonthSelect({
                     id={id}
                     className="w-full data-[unset]:text-text-faint"
                     data-unset={value === '' || undefined}
-                    aria-invalid={invalid || undefined}
+                    {...fieldErrorProps(id, error)}
                 >
                     <SelectValue />
                 </SelectTrigger>
@@ -604,6 +642,7 @@ function MonthSelect({
                     ))}
                 </SelectContent>
             </Select>
+            <FieldError inputId={id} message={error} />
         </div>
     );
 }
@@ -614,7 +653,7 @@ function WithdrawalField({
     custom,
     onChange,
     options,
-    invalid,
+    error,
     upcomingAttendanceDates,
 }: {
     value: string;
@@ -623,13 +662,15 @@ function WithdrawalField({
     // 退会日（"2026-12-31"。未設定なら空）と、「日付を指定する」を選んでいるか
     onChange: (value: string, custom: boolean) => void;
     options: WithdrawalOptions;
-    invalid: boolean;
+    error: string | undefined;
     // その生徒の、元の授業回か補講先の日付が今日以降の出席記録
     upcomingAttendanceDates: UpcomingAttendance[];
 }) {
     // 日付の欄の下のカレンダーを開いているか（押すと開き、日を選ぶと閉じる）
     const [calendarOpen, setCalendarOpen] = useState(false);
     const selectValue = custom ? CUSTOM : value === '' ? NONE : value;
+    // エラーは、選び直す欄（「日付を指定する」を選んでいれば日付の欄）に付ける
+    const errorProps = fieldErrorProps('withdrawn_on', error);
     // 退会日より後で今日以降の日（出席記録・一覧に出なくなる）か
     const isAfterWithdrawal = (date: string | null) =>
         date !== null && date > value && date >= options.today;
@@ -666,7 +707,7 @@ function WithdrawalField({
                     id="withdrawn_on"
                     className="w-full data-[unset]:text-text-faint"
                     data-unset={selectValue === NONE || undefined}
-                    aria-invalid={(invalid && !custom) || undefined}
+                    {...(custom ? {} : errorProps)}
                 >
                     <SelectValue>
                         {custom ? '日付を指定する' : undefined}
@@ -684,6 +725,7 @@ function WithdrawalField({
                     ))}
                 </SelectContent>
             </Select>
+            {!custom && <FieldError inputId="withdrawn_on" message={error} />}
 
             {custom && (
                 <>
@@ -692,7 +734,7 @@ function WithdrawalField({
                     <button
                         type="button"
                         aria-expanded={calendarOpen}
-                        aria-invalid={invalid || undefined}
+                        {...(custom ? errorProps : {})}
                         onClick={() => setCalendarOpen((open) => !open)}
                         className="flex h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-left text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive"
                     >
@@ -711,6 +753,7 @@ function WithdrawalField({
                             className="size-5 shrink-0 text-muted-foreground"
                         />
                     </button>
+                    <FieldError inputId="withdrawn_on" message={error} />
                     {calendarOpen && (
                         <DayCalendar
                             label="退会日を選ぶ"

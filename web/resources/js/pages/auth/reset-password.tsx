@@ -1,4 +1,9 @@
 import { Form, Head } from '@inertiajs/react';
+import {
+    FieldError,
+    FormErrorSummary,
+    fieldErrorProps,
+} from '@/components/form-error';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
@@ -6,6 +11,10 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { request, update } from '@/routes/password';
+
+// 欄のあるエラーのキー。リンクが無効・期限切れ（email）、続けて操作しすぎた（throttle）は、バナーに文を出す
+// （メールアドレスの欄は読むだけで直せないため、email も欄には付けない）
+const FIELDS = ['password', 'password_confirmation'] as const;
 
 type Props = {
     token: string;
@@ -25,30 +34,10 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                 noValidate
                 className="flex flex-col gap-6"
             >
-                {({ processing, errors }) => {
-                    const hasError = Boolean(
-                        errors.email ||
-                        errors.password ||
-                        errors.password_confirmation,
-                    );
-
+                {({ processing, errors, clearErrors }) => {
                     return (
                         <div className="grid gap-6">
-                            {hasError && (
-                                <div
-                                    id="reset-password-error"
-                                    role="alert"
-                                    className="rounded-lg border border-status-absent bg-status-absent-bg px-3 py-2.5 text-sm text-status-absent-text"
-                                >
-                                    {errors.email && <p>{errors.email}</p>}
-                                    {errors.password && (
-                                        <p>{errors.password}</p>
-                                    )}
-                                    {errors.password_confirmation && (
-                                        <p>{errors.password_confirmation}</p>
-                                    )}
-                                </div>
-                            )}
+                            <FormErrorSummary errors={errors} fields={FIELDS} />
 
                             <div className="grid gap-2">
                                 <Label htmlFor="email">メールアドレス</Label>
@@ -73,11 +62,16 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                                     autoFocus
                                     autoComplete="new-password"
                                     passwordrules={passwordRules}
-                                    aria-describedby={
-                                        hasError
-                                            ? 'password-hint reset-password-error'
-                                            : 'password-hint'
-                                    }
+                                    onChange={() => clearErrors('password')}
+                                    {...fieldErrorProps(
+                                        'password',
+                                        errors.password,
+                                        'password-hint',
+                                    )}
+                                />
+                                <FieldError
+                                    inputId="password"
+                                    message={errors.password}
                                 />
                                 <p
                                     id="password-hint"
@@ -97,11 +91,17 @@ export default function ResetPassword({ token, email, passwordRules }: Props) {
                                     required
                                     autoComplete="new-password"
                                     passwordrules={passwordRules}
-                                    aria-describedby={
-                                        hasError
-                                            ? 'reset-password-error'
-                                            : undefined
+                                    onChange={() =>
+                                        clearErrors('password_confirmation')
                                     }
+                                    {...fieldErrorProps(
+                                        'password_confirmation',
+                                        errors.password_confirmation,
+                                    )}
+                                />
+                                <FieldError
+                                    inputId="password_confirmation"
+                                    message={errors.password_confirmation}
                                 />
                             </div>
 

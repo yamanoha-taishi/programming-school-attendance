@@ -70,9 +70,10 @@ class AuthenticatedSessionController extends Controller
             return redirect()->intended(route('admin.attendances.index', absolute: false));
         }
 
-        // 保護者・スタッフのどちらにも一致しなかった場合
+        // 保護者・スタッフのどちらにも一致しなかった場合。
+        // 会員番号とパスワードのどちらが違うかは言わないので、欄ではなく login に付ける（画面ではバナーに文を出す）
         throw ValidationException::withMessages([
-            'member_code' => [__('auth.failed')],
+            'login' => [__('auth.failed')],
         ]);
     }
 

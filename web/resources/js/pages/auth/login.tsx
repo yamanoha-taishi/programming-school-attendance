@@ -1,4 +1,9 @@
 import { Form, Head } from '@inertiajs/react';
+import {
+    FieldError,
+    FormErrorSummary,
+    fieldErrorProps,
+} from '@/components/form-error';
 import PasswordInput from '@/components/password-input';
 import TextLink from '@/components/text-link';
 import { Button } from '@/components/ui/button';
@@ -7,6 +12,9 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import AuthenticatedSessionController from '@/actions/App/Http/Controllers/Auth/AuthenticatedSessionController';
 import { request } from '@/routes/password';
+
+// 欄のあるエラーのキー。会員番号またはパスワードが正しくないとき・続けて失敗したとき（login）は、バナーに文を出す
+const FIELDS = ['member_code', 'password'] as const;
 
 type Props = {
     status?: string;
@@ -23,11 +31,7 @@ export default function Login({ status }: Props) {
                 noValidate
                 className="flex flex-col gap-6"
             >
-                {({ processing, errors }) => {
-                    const hasError = Boolean(
-                        errors.member_code || errors.password,
-                    );
-
+                {({ processing, errors, clearErrors }) => {
                     return (
                         <>
                             <div className="grid gap-6">
@@ -40,20 +44,11 @@ export default function Login({ status }: Props) {
                                     </div>
                                 )}
 
-                                {hasError && (
-                                    <div
-                                        id="login-error"
-                                        role="alert"
-                                        className="rounded-lg border border-status-absent bg-status-absent-bg px-3 py-2.5 text-sm text-status-absent-text"
-                                    >
-                                        {errors.member_code && (
-                                            <p>{errors.member_code}</p>
-                                        )}
-                                        {errors.password && (
-                                            <p>{errors.password}</p>
-                                        )}
-                                    </div>
-                                )}
+                                <FormErrorSummary
+                                    errors={errors}
+                                    fields={FIELDS}
+                                />
+
                                 <div className="grid gap-2">
                                     <Label htmlFor="member_code">
                                         会員番号
@@ -69,9 +64,17 @@ export default function Login({ status }: Props) {
                                         placeholder="例：0001"
                                         inputMode="numeric"
                                         maxLength={4}
-                                        aria-describedby={
-                                            hasError ? 'login-error' : undefined
+                                        onChange={() =>
+                                            clearErrors('member_code')
                                         }
+                                        {...fieldErrorProps(
+                                            'member_code',
+                                            errors.member_code,
+                                        )}
+                                    />
+                                    <FieldError
+                                        inputId="member_code"
+                                        message={errors.member_code}
                                     />
                                 </div>
 
@@ -83,9 +86,15 @@ export default function Login({ status }: Props) {
                                         required
                                         tabIndex={2}
                                         autoComplete="current-password"
-                                        aria-describedby={
-                                            hasError ? 'login-error' : undefined
-                                        }
+                                        onChange={() => clearErrors('password')}
+                                        {...fieldErrorProps(
+                                            'password',
+                                            errors.password,
+                                        )}
+                                    />
+                                    <FieldError
+                                        inputId="password"
+                                        message={errors.password}
                                     />
                                 </div>
 

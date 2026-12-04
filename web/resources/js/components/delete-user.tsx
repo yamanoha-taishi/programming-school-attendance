@@ -1,7 +1,7 @@
 import { Form } from '@inertiajs/react';
 import { useRef } from 'react';
 import Heading from '@/components/heading';
-import InputError from '@/components/input-error';
+import { FieldError, fieldErrorProps } from '@/components/form-error';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import {
@@ -67,21 +67,28 @@ export default function DeleteUser() {
                                 <>
                                     <div className="grid gap-2">
                                         <Label
-                                            htmlFor="password"
+                                            htmlFor="delete-user-password"
                                             className="sr-only"
                                         >
                                             Password
                                         </Label>
 
                                         <PasswordInput
-                                            id="password"
+                                            id="delete-user-password"
                                             name="password"
                                             ref={passwordInput}
                                             placeholder="Password"
                                             autoComplete="current-password"
+                                            {...fieldErrorProps(
+                                                'delete-user-password',
+                                                errors.password,
+                                            )}
                                         />
 
-                                        <InputError message={errors.password} />
+                                        <FieldError
+                                            inputId="delete-user-password"
+                                            message={errors.password}
+                                        />
                                     </div>
 
                                     <DialogFooter className="gap-2">

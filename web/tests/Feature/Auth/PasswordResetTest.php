@@ -132,7 +132,7 @@ class PasswordResetTest extends TestCase
 
         $response->assertRedirect(route('password.request'));
         $response->assertSessionHasErrors([
-            'email' => '短時間に続けて操作されたため、一時的に受け付けを停止しています。60秒後に再度お試しください。',
+            'throttle' => '短時間に続けて操作されたため、一時的に受け付けを停止しています。60秒後に再度お試しください。',
         ]);
     }
 
@@ -531,9 +531,9 @@ class PasswordResetTest extends TestCase
 
         $response->assertRedirect($resetUrl);
         $response->assertSessionHasErrors([
-            'password' => '短時間に続けて操作されたため、一時的に受け付けを停止しています。60秒後に再度お試しください。',
+            'throttle' => '短時間に続けて操作されたため、一時的に受け付けを停止しています。60秒後に再度お試しください。',
         ]);
-        $response->assertSessionDoesntHaveErrors('email');
+        $response->assertSessionDoesntHaveErrors(['email', 'password']);
     }
 
     /**
