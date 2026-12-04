@@ -734,7 +734,7 @@ function WithdrawalField({
                     <button
                         type="button"
                         aria-expanded={calendarOpen}
-                        {...(custom ? errorProps : {})}
+                        {...errorProps}
                         onClick={() => setCalendarOpen((open) => !open)}
                         className="flex h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-left text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive"
                     >
