@@ -66,4 +66,19 @@ class ValidationMessagesTest extends TestCase
         $this->assertMatchesRegularExpression('/[\x{3040}-\x{30ff}\x{4e00}-\x{9fff}]/u', $message, "{$rule}: {$message}");
         $this->assertStringNotContainsString('validation.', $message);
     }
+
+    public function test_date_format_message_does_not_show_format_symbols()
+    {
+        app()->setLocale('ja');
+
+        $validator = Validator::make(
+            ['field' => '2026/12'],
+            ['field' => ['date_format:Y-m']],
+            [],
+            ['field' => '月'],
+        );
+
+        // 書式の記号（Y-m など）は使う人に分からないので、文に出さない
+        $this->assertSame('月は正しい日付の形で入力してください。', $validator->errors()->first('field'));
+    }
 }

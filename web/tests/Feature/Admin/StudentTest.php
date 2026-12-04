@@ -576,6 +576,27 @@ class StudentTest extends TestCase
         $this->assertNotNull($student->refresh()->withdrawn_on);
     }
 
+    public function test_rejoin_shows_japanese_message_for_deleted_school_class()
+    {
+        $student = $this->createStudent('A1', '火', 'A1', ['withdrawn_on' => '2026-09-30']);
+        // 再入会のダイアログを開いたあとに、選んだ授業クラスが削除されたとき
+        $b1 = SchoolClass::where('code', 'B1')->firstOrFail();
+        $section = $this->section('B', '土');
+        $b1->delete();
+
+        $this->actingAs($this->staff, 'staff')
+            ->patch(route('admin.students.rejoin', $student), [
+                'grade' => $student->grade,
+                'school_class_id' => $b1->id,
+                'section_id' => $section->id,
+            ])
+            ->assertSessionHasErrors([
+                'school_class_id' => '選んだ授業クラスは削除されています。授業クラスを選び直してください。',
+            ]);
+
+        $this->assertNotNull($student->refresh()->withdrawn_on);
+    }
+
     public function test_rejoin_is_rejected_for_enrolled_student()
     {
         // 退会日がまだ来ていない生徒は、退会していない
