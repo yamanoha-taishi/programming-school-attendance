@@ -42,7 +42,8 @@ class GuardianController extends Controller
         $keyword = (string) preg_replace('/\s+/u', '', $search);
 
         $query = Guardian::query()
-            ->with(['students' => fn ($students) => $students->orderBy('id')])
+            // 行の生徒は在籍中だけ（休会中の生徒は出す。退会日を過ぎた生徒は出さない）
+            ->with(['students' => fn ($students) => $students->enrolledOn(today()->toDateString())->orderBy('id')])
             ->orderBy('member_code')
             ->when($keyword !== '', fn (Builder $query) => $query
                 ->where(fn (Builder $where) => $this->matches($where, $keyword)));
@@ -102,6 +103,9 @@ class GuardianController extends Controller
                     'name' => $student->name,
                     'school_class' => $student->schoolClass?->display_name,
                     'grade' => $student->grade,
+                    // 退会した生徒も出し、画面で「退会」のバッジを付ける
+                    'withdrawn_on' => $student->withdrawn_on?->toDateString(),
+                    'withdrawn' => ! $student->isEnrolledOn(today()->toDateString()),
                 ])->all(),
             ],
         ]);
@@ -118,10 +122,11 @@ class GuardianController extends Controller
 
     public function destroy(Guardian $guardian): RedirectResponse
     {
-        // 生徒は保護者なしでは残せない（students.guardian_id は空にできない）ので、先に生徒を削除してもらう
+        // 生徒は保護者なしでは残せない（students.guardian_id は空にできない）。
+        // 退会した生徒も再入会できるよう残すので、退会した生徒がいるときも削除できない
         if ($guardian->students()->exists()) {
             throw ValidationException::withMessages([
-                'guardian' => '生徒がいる保護者は削除できません。先に生徒を削除してください。',
+                'guardian' => '生徒（退会した生徒を含む）がいる保護者は削除できません。',
             ]);
         }
 

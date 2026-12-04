@@ -64,7 +64,18 @@ class StudentFactory extends Factory
             'note' => fake()->optional(0.3)->randomElement(self::NOTES),
             'leave_from' => null,
             'leave_until' => null,
+            'withdrawn_on' => null,
         ];
+    }
+
+    /**
+     * 退会した状態（退会日は先月末）。
+     */
+    public function withdrawn(): static
+    {
+        return $this->state(fn () => [
+            'withdrawn_on' => now()->subMonthNoOverflow()->endOfMonth()->toDateString(),
+        ]);
     }
 
     /**

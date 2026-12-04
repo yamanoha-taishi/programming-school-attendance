@@ -651,6 +651,27 @@ class AttendanceIndexTest extends TestCase
         );
     }
 
+    public function test_students_withdrawn_before_the_day_are_excluded()
+    {
+        $this->createLesson('2026-10-03', 'A1', 'A1');
+
+        $this->createStudent('A1', 'A1', '年中', 'ア在籍中');
+        // 退会日の当日までは在籍しているので出す
+        $this->createStudent('A1', 'A1', '年中', 'イ退会日が当日')->update(['withdrawn_on' => '2026-10-03']);
+        $this->createStudent('A1', 'A1', '年中', 'ウ退会予定')->update(['withdrawn_on' => '2026-10-31']);
+        // 退会日の次の日からは出さない
+        $this->createStudent('A1', 'A1', '年中', 'エ退会済み')->update(['withdrawn_on' => '2026-10-02']);
+
+        $response = $this->getAttendances('2026-10-03');
+
+        $response->assertInertia(fn ($page) => $page
+            ->has('blocks.0.rows', 3)
+            ->where('blocks.0.rows.0.name', 'ア在籍中')
+            ->where('blocks.0.rows.1.name', 'イ退会日が当日')
+            ->where('blocks.0.rows.2.name', 'ウ退会予定')
+        );
+    }
+
     public function test_students_without_their_class_lesson_on_that_day_are_excluded()
     {
         // 土曜Bの授業回はB1クラスの分しかない日
@@ -785,6 +806,29 @@ class AttendanceIndexTest extends TestCase
     // ------------------------------------------------------------
     // 振替・30分前補講で「来る側」の行
     // ------------------------------------------------------------
+
+    public function test_makeup_rows_of_students_withdrawn_before_the_makeup_day_are_excluded()
+    {
+        $makeupLesson = $this->createLesson('2026-10-03', 'B', 'B1');
+        $absentLesson = $this->createLesson('2026-09-30', 'B', 'B1', '水');
+
+        // 退会日が補講の日の当日なら、まだ在籍しているので来る側の行を出す
+        $onTheDay = $this->createStudent('B', 'B1', '小3', 'ア退会日が補講の日', weekday: '水');
+        $onTheDay->update(['withdrawn_on' => '2026-10-03']);
+        $this->createMakeup($onTheDay, $absentLesson, $makeupLesson, '振替');
+
+        // 補講の日より前に退会した生徒の来る側の行は出さない
+        $withdrawn = $this->createStudent('B', 'B1', '小3', 'イ補講の前に退会', weekday: '水');
+        $withdrawn->update(['withdrawn_on' => '2026-10-02']);
+        $this->createMakeup($withdrawn, $absentLesson, $makeupLesson, '振替');
+
+        $response = $this->getAttendances('2026-10-03');
+
+        $response->assertInertia(fn ($page) => $page
+            ->has('blocks.0.makeupRows', 1)
+            ->where('blocks.0.makeupRows.0.name', 'ア退会日が補講の日')
+        );
+    }
 
     public function test_makeup_row_is_shown_in_the_block_of_the_makeup_lesson()
     {

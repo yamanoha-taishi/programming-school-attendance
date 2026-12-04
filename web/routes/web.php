@@ -23,6 +23,7 @@ Route::middleware(['auth:staff'])->prefix('admin')->name('admin.')->group(functi
         Route::get('/menu', [MenuController::class, 'index'])->name('menu');
         Route::post('/guardians/{guardian}/reissue-password', [GuardianController::class, 'reissuePassword'])->name('guardians.reissue-password');
         Route::resource('guardians', GuardianController::class)->except('show');
+        Route::patch('/students/{student}/rejoin', [StudentController::class, 'rejoin'])->name('students.rejoin');
         Route::resource('students', StudentController::class)->except('show');
         Route::post('/staff/{staff}/reissue-password', [StaffController::class, 'reissuePassword'])->name('staff.reissue-password');
         Route::resource('staff', StaffController::class)->except('show');

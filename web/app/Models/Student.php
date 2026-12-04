@@ -29,12 +29,20 @@ class Student extends Model
         'note',
         'leave_from',
         'leave_until',
+        'withdrawn_on',
     ];
 
     protected $casts = [
         'leave_from' => 'date',
         'leave_until' => 'date',
+        'withdrawn_on' => 'date',
     ];
+
+    /** 1つの授業実施単位（曜日・時間）に入れる生徒の数。要件定義書3章 */
+    public const SECTION_CAPACITY = 6;
+
+    /** 性別の値と、画面に出す言葉 */
+    public const GENDERS = ['male' => '男の子', 'female' => '女の子'];
 
     /**
      * @return BelongsTo<Guardian, $this>
@@ -103,5 +111,37 @@ class Student extends Model
                 ->orWhereDate('leave_from', '>', $date)
                 ->orWhereDate('leave_until', '<', $date);
         });
+    }
+
+    /**
+     * 指定した日に在籍しているか。退会日が無いか、退会日がその日か後なら在籍中（退会日の当日までは在籍）。
+     * 判定のしかたは scopeEnrolledOn() と同じ。
+     */
+    public function isEnrolledOn(string $date): bool
+    {
+        return $this->withdrawn_on === null || $this->withdrawn_on->toDateString() >= $date;
+    }
+
+    /**
+     * 指定した日に在籍している生徒に絞り込む（退会日が無いか、退会日がその日か後）。
+     *
+     * @param  Builder<Student>  $query
+     */
+    public function scopeEnrolledOn(Builder $query, string $date): void
+    {
+        $query->where(function (Builder $query) use ($date) {
+            $query->whereNull('withdrawn_on')
+                ->orWhereDate('withdrawn_on', '>=', $date);
+        });
+    }
+
+    /**
+     * 指定した日より前に退会した生徒に絞り込む（退会日がその日より前）。
+     *
+     * @param  Builder<Student>  $query
+     */
+    public function scopeWithdrawnBefore(Builder $query, string $date): void
+    {
+        $query->whereNotNull('withdrawn_on')->whereDate('withdrawn_on', '<', $date);
     }
 }

@@ -1,4 +1,5 @@
-import { Head, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
+import { ChevronRight, Plus } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import ConfirmDialog from '@/components/admin/confirm-dialog';
@@ -15,6 +16,10 @@ import {
     reissuePassword,
     update,
 } from '@/routes/admin/guardians';
+import {
+    create as createStudent,
+    edit as editStudent,
+} from '@/routes/admin/students';
 import type { GuardianDetail, GuardianFormData, IssuedPassword } from '@/types';
 
 export default function GuardiansEdit({
@@ -127,25 +132,82 @@ export default function GuardiansEdit({
                             未登録
                         </p>
                     ) : (
-                        // 生徒の編集画面ができるまでは、押せない行（「›」なし）にする
+                        // 押すと生徒の編集画面へ。戻る・保存のあとは、この画面に戻る
                         <ul>
                             {guardian.students.map((student) => (
-                                <li
-                                    key={student.id}
-                                    className="flex min-h-11 items-center justify-between gap-3 px-3 py-2"
-                                >
-                                    <span className="text-base">
-                                        {student.name}
-                                    </span>
-                                    <span className="text-sm text-muted-foreground">
-                                        {[student.school_class, student.grade]
-                                            .filter(Boolean)
-                                            .join('・')}
-                                    </span>
+                                <li key={student.id}>
+                                    <Link
+                                        href={
+                                            editStudent(student.id, {
+                                                query: {
+                                                    from: 'guardian',
+                                                    guardian: guardian.id,
+                                                },
+                                            }).url
+                                        }
+                                        onClick={guard(
+                                            editStudent(student.id, {
+                                                query: {
+                                                    from: 'guardian',
+                                                    guardian: guardian.id,
+                                                },
+                                            }).url,
+                                        )}
+                                        className="flex min-h-11 items-center gap-2 px-3 py-2"
+                                    >
+                                        <span className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2">
+                                            <span className="text-base">
+                                                {student.name}
+                                            </span>
+                                            {student.withdrawn && (
+                                                <span className="rounded-sm bg-status-pending-bg px-1.5 py-0.5 text-xs font-semibold text-status-pending-text">
+                                                    退会
+                                                </span>
+                                            )}
+                                        </span>
+                                        <span className="text-sm text-muted-foreground">
+                                            {[
+                                                student.school_class,
+                                                student.grade,
+                                            ]
+                                                .filter(Boolean)
+                                                .join('・')}
+                                        </span>
+                                        <ChevronRight className="size-4 shrink-0 text-text-faint" />
+                                    </Link>
                                 </li>
                             ))}
                         </ul>
                     )}
+                    <div className="px-3 pt-1 pb-3">
+                        <Button
+                            asChild
+                            variant="outline-primary"
+                            className="w-full"
+                        >
+                            <Link
+                                href={
+                                    createStudent({
+                                        query: {
+                                            guardian: guardian.id,
+                                            from: 'guardian',
+                                        },
+                                    }).url
+                                }
+                                onClick={guard(
+                                    createStudent({
+                                        query: {
+                                            guardian: guardian.id,
+                                            from: 'guardian',
+                                        },
+                                    }).url,
+                                )}
+                            >
+                                <Plus />
+                                生徒を追加
+                            </Link>
+                        </Button>
+                    </div>
                 </div>
             </section>
 
@@ -197,7 +259,7 @@ export default function GuardiansEdit({
                 >
                     {guardian.students.length > 0 ? (
                         <p className="text-sm text-muted-foreground">
-                            生徒がいる保護者は削除できません。先に生徒を削除してください。
+                            生徒（退会した生徒を含む）がいる保護者は削除できません。
                         </p>
                     ) : (
                         <Button

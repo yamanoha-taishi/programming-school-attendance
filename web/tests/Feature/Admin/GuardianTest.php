@@ -39,6 +39,9 @@ class GuardianTest extends TestCase
         $first = Guardian::factory()->create(['member_code' => '0001', 'name' => '佐藤 直子']);
         Student::factory()->create(['guardian_id' => $first->id, 'name' => '佐藤はると']);
         Student::factory()->create(['guardian_id' => $first->id, 'name' => '佐藤あかり'])->delete();
+        // 退会日を過ぎた生徒は出さない（退会日の当日までは出す）
+        Student::factory()->create(['guardian_id' => $first->id, 'name' => '佐藤そら', 'withdrawn_on' => today()->subDay()->toDateString()]);
+        Student::factory()->create(['guardian_id' => $first->id, 'name' => '佐藤みお', 'withdrawn_on' => today()->toDateString()]);
 
         $response = $this->actingAs($this->staff, 'staff')->get(route('admin.guardians.index'));
 
@@ -48,8 +51,8 @@ class GuardianTest extends TestCase
             ->where('search', '')
             ->has('guardians', 2)
             ->where('guardians.0.id', $first->id)
-            // 削除した生徒は出さない
-            ->where('guardians.0.students', ['佐藤はると'])
+            // 削除した生徒と、退会日を過ぎた生徒は出さない
+            ->where('guardians.0.students', ['佐藤はると', '佐藤みお'])
             ->where('guardians.1.id', $second->id)
             ->where('guardians.1.students', []));
     }
@@ -326,6 +329,12 @@ class GuardianTest extends TestCase
         $this->seed([SectionSeeder::class, SchoolClassSeeder::class]);
         $guardian = Guardian::factory()->create(['member_code' => '0001', 'name_kana' => null]);
         $student = Student::factory()->create(['guardian_id' => $guardian->id, 'name' => '佐藤はると', 'grade' => '小4']);
+        $withdrawn = Student::factory()->create([
+            'guardian_id' => $guardian->id,
+            'name' => '佐藤あかり',
+            'grade' => '小6',
+            'withdrawn_on' => today()->subDay()->toDateString(),
+        ]);
 
         $response = $this->actingAs($this->staff, 'staff')->get(route('admin.guardians.edit', $guardian));
 
@@ -335,12 +344,25 @@ class GuardianTest extends TestCase
             ->where('guardian.member_code', '0001')
             ->where('guardian.name_kana', null)
             ->where('guardian.email', $guardian->email)
-            ->where('guardian.students', [[
-                'id' => $student->id,
-                'name' => '佐藤はると',
-                'school_class' => $student->schoolClass->display_name,
-                'grade' => '小4',
-            ]])
+            // 退会した生徒も出し、画面で「退会」のバッジを付ける
+            ->where('guardian.students', [
+                [
+                    'id' => $student->id,
+                    'name' => '佐藤はると',
+                    'school_class' => $student->schoolClass->display_name,
+                    'grade' => '小4',
+                    'withdrawn_on' => null,
+                    'withdrawn' => false,
+                ],
+                [
+                    'id' => $withdrawn->id,
+                    'name' => '佐藤あかり',
+                    'school_class' => $withdrawn->schoolClass->display_name,
+                    'grade' => '小6',
+                    'withdrawn_on' => today()->subDay()->toDateString(),
+                    'withdrawn' => true,
+                ],
+            ])
             // パスワードは渡さない
             ->missing('guardian.password'));
     }
@@ -397,6 +419,18 @@ class GuardianTest extends TestCase
         $response = $this->actingAs($this->staff, 'staff')->delete(route('admin.guardians.destroy', $guardian));
 
         $response->assertSessionHasErrors('guardian');
+        $this->assertNotSoftDeleted($guardian);
+    }
+
+    public function test_destroy_is_rejected_while_guardian_has_withdrawn_students()
+    {
+        $this->seed([SectionSeeder::class, SchoolClassSeeder::class]);
+        $guardian = Guardian::factory()->create();
+        Student::factory()->withdrawn()->create(['guardian_id' => $guardian->id]);
+
+        $response = $this->actingAs($this->staff, 'staff')->delete(route('admin.guardians.destroy', $guardian));
+
+        $response->assertSessionHasErrors(['guardian' => '生徒（退会した生徒を含む）がいる保護者は削除できません。']);
         $this->assertNotSoftDeleted($guardian);
     }
 

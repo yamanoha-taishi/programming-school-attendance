@@ -182,6 +182,29 @@ class AttendanceUpdateMakeupTest extends TestCase
         $this->assertDatabaseHas('attendances', ['id' => $attendance->id, 'makeup_status' => null]);
     }
 
+    public function test_makeup_status_of_student_withdrawn_before_the_makeup_day_is_rejected()
+    {
+        // 10/2で退会した生徒は、10/3の補講先の一覧に出ないので、補講先の出欠も記録できない
+        $attendance = $this->createAbsence('振替', $this->makeupLesson);
+        $attendance->student->update(['withdrawn_on' => '2026-10-02']);
+
+        $response = $this->patchMakeup($attendance, ['makeup_status' => '出席']);
+
+        $response->assertSessionHasErrors(['makeup_status' => '退会した生徒には記録できません。']);
+        $this->assertDatabaseHas('attendances', ['id' => $attendance->id, 'makeup_status' => null]);
+    }
+
+    public function test_makeup_status_of_student_withdrawing_on_the_makeup_day_is_recorded()
+    {
+        // 退会日の当日までは在籍しているので記録できる
+        $attendance = $this->createAbsence('振替', $this->makeupLesson);
+        $attendance->student->update(['withdrawn_on' => '2026-10-03']);
+
+        $this->patchMakeup($attendance, ['makeup_status' => '出席'])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('attendances', ['id' => $attendance->id, 'makeup_status' => '出席']);
+    }
+
     public function test_guests_cannot_record_makeup_attendance()
     {
         $attendance = $this->createAbsence('振替', $this->makeupLesson);
