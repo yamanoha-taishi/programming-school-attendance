@@ -302,9 +302,19 @@ describe('生徒の編集画面', () => {
         );
         await user.click(screen.getByRole('button', { name: '保存' }));
 
-        expect(screen.getByRole('alert').textContent).toContain(
-            '退会日を選んでください。',
+        // 上のバナーは件数だけ。文は日付の欄のすぐ下に出し、欄とつなぎ、カーソルを置く
+        expect(screen.getByRole('alert').textContent).toBe(
+            '入力内容を確認してください（1件）',
         );
+        const dateField = screen.getByRole('button', { name: /退会日：/ });
+
+        expect(dateField.getAttribute('aria-invalid')).toBe('true');
+        expect(
+            document.getElementById(
+                dateField.getAttribute('aria-describedby') ?? '',
+            )?.textContent,
+        ).toBe('退会日を選んでください。');
+        expect(document.activeElement).toBe(dateField);
         expect(router.patch).not.toHaveBeenCalled();
 
         // 日を選ぶとエラーが消え、送れる
@@ -316,6 +326,69 @@ describe('生徒の編集画面', () => {
             '/admin/students/10',
             expect.objectContaining({ withdrawn_on: '2026-12-20' }),
             expect.anything(),
+        );
+    });
+
+    it('保存してエラーが返ると、欄の下に文を出し、バナーは件数と欄に結び付かない文だけにして、最初のエラーの欄にカーソルを置く', async () => {
+        const user = userEvent.setup();
+        // サーバーが入力チェックのエラーを返したときの動き（Inertia の useForm に onError を呼ばせる）
+        vi.mocked(router.patch).mockImplementation((_url, _data, options) => {
+            options?.onError?.({
+                section_id:
+                    '選んだ曜日・時間は満員です。ほかの曜日・時間を選んでください。',
+                name_kana: '名前カナは全角カタカナで入力してください。',
+                student: 'ほかの人が先に保存しました。',
+            });
+            options?.onFinish?.(
+                {} as Parameters<
+                    NonNullable<NonNullable<typeof options>['onFinish']>
+                >[0],
+            );
+        });
+        renderEdit();
+
+        await user.click(screen.getByRole('button', { name: '保存' }));
+
+        // 件数は欄のエラーの数。欄に結び付かないエラーは、バナーに文をそのまま出す
+        const banner = screen.getByRole('alert');
+        expect(
+            Array.from(banner.querySelectorAll('p')).map((p) => p.textContent),
+        ).toEqual([
+            '入力内容を確認してください（2件）',
+            'ほかの人が先に保存しました。',
+        ]);
+
+        // 欄の下の文は、欄と aria-describedby でつなぐ
+        const kana = screen.getByRole('textbox', { name: /^名前カナ/ });
+        expect(kana.getAttribute('aria-invalid')).toBe('true');
+        expect(
+            document.getElementById(kana.getAttribute('aria-describedby') ?? '')
+                ?.textContent,
+        ).toBe('名前カナは全角カタカナで入力してください。');
+        const sections = screen.getByRole('radiogroup', {
+            name: /^曜日・時間/,
+        });
+        expect(sections.getAttribute('aria-invalid')).toBe('true');
+        expect(
+            document.getElementById(
+                sections.getAttribute('aria-describedby') ?? '',
+            )?.textContent,
+        ).toBe(
+            '選んだ曜日・時間は満員です。ほかの曜日・時間を選んでください。',
+        );
+
+        // 上から見て最初のエラーの欄（名前カナ）にカーソルを置く
+        expect(document.activeElement).toBe(kana);
+
+        // 入力し直すと、その欄の枠と文を消し、件数を減らす
+        await user.type(kana, 'ア');
+        expect(kana.getAttribute('aria-invalid')).toBeNull();
+        expect(kana.getAttribute('aria-describedby')).toBeNull();
+        expect(
+            screen.queryByText('名前カナは全角カタカナで入力してください。'),
+        ).toBeNull();
+        expect(screen.getByRole('alert').textContent).toContain(
+            '入力内容を確認してください（1件）',
         );
     });
 
@@ -427,9 +500,22 @@ describe('生徒の編集画面', () => {
 
         await user.click(screen.getByRole('button', { name: '保存' }));
 
-        expect(screen.getByRole('alert').textContent).toContain(
-            '開始月を選んでください。',
+        // 上のバナーは件数だけ。文は2つ目の select のすぐ下に出し、その select とつなぎ、カーソルを置く
+        expect(screen.getByRole('alert').textContent).toBe(
+            '入力内容を確認してください（1件）',
         );
+        expect(earlier.getAttribute('aria-invalid')).toBe('true');
+        expect(
+            document.getElementById(
+                earlier.getAttribute('aria-describedby') ?? '',
+            )?.textContent,
+        ).toBe('開始月を選んでください。');
+        expect(
+            screen
+                .getByRole('combobox', { name: '開始月（任意）' })
+                .getAttribute('aria-invalid'),
+        ).toBeNull();
+        expect(document.activeElement).toBe(earlier);
         expect(router.patch).not.toHaveBeenCalled();
 
         // 2つ目の select は、ほかの月の欄と同じく古い順
