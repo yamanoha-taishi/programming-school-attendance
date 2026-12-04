@@ -5,7 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type * as InertiaReact from '@inertiajs/react';
 import StudentsCreate from '@/pages/admin/students/create';
 import StudentsEdit from '@/pages/admin/students/edit';
-import type { StudentDetail, StudentFormOptions } from '@/types';
+import type {
+    StudentDetail,
+    StudentFormOptions,
+    UpcomingAttendance,
+} from '@/types';
 
 // Head は Inertia のアプリの中でしか動かないため、テストでは置き換える
 vi.mock('@inertiajs/react', async (importOriginal) => {
@@ -101,10 +105,18 @@ function student(overrides: Partial<StudentDetail> = {}): StudentDetail {
     };
 }
 
+// 出席記録1件（元の授業回の日付と、補講先の日付）
+function upcoming(
+    lessonDate: string,
+    makeupLessonDate: string | null = null,
+): UpcomingAttendance {
+    return { lesson_date: lessonDate, makeup_lesson_date: makeupLessonDate };
+}
+
 function renderEdit(
     detail: StudentDetail = student(),
     props: {
-        upcomingAttendanceDates?: string[];
+        upcomingAttendanceDates?: UpcomingAttendance[];
         fromGuardianId?: number | null;
     } = {},
 ) {
@@ -164,7 +176,9 @@ describe('生徒の編集画面', () => {
 
     it('曜日・時間を変えたとき、これからの記録があればお知らせを出す', async () => {
         const user = userEvent.setup();
-        renderEdit(student(), { upcomingAttendanceDates: ['2026-12-08'] });
+        renderEdit(student(), {
+            upcomingAttendanceDates: [upcoming('2026-12-08')],
+        });
 
         expect(screen.queryByText(/これからの欠席連絡など/)).toBeNull();
 
@@ -280,7 +294,7 @@ describe('生徒の編集画面', () => {
 
     it('「… 日付を指定する」で日を選ばずに保存すると、送らずに「退会日を選んでください。」を出す', async () => {
         const user = userEvent.setup();
-        renderEdit(student({ withdrawn_on: '2026-12-31' }));
+        renderEdit();
 
         await user.click(screen.getByRole('combobox', { name: /退会日/ }));
         await user.click(
@@ -308,7 +322,11 @@ describe('生徒の編集画面', () => {
     it('退会日より後に今日以降の記録があれば、その件数でお知らせを出す（授業の変更とは別の文）', async () => {
         const user = userEvent.setup();
         renderEdit(student(), {
-            upcomingAttendanceDates: ['2026-12-08', '2026-12-15', '2027-01-12'],
+            upcomingAttendanceDates: [
+                upcoming('2026-12-08'),
+                upcoming('2026-12-15'),
+                upcoming('2027-01-12'),
+            ],
         });
 
         expect(screen.queryByText(/退会日より後に/)).toBeNull();
@@ -322,6 +340,49 @@ describe('生徒の編集画面', () => {
             ),
         ).toBeTruthy();
         expect(screen.queryByText(/今の曜日・時間に/)).toBeNull();
+    });
+
+    it('退会日のお知らせは、補講先の日付も数える。元の授業回と補講先の両方が退会日より後でも1件', async () => {
+        const user = userEvent.setup();
+        renderEdit(student(), {
+            upcomingAttendanceDates: [
+                // 元の授業回も補講先も退会日（12/31）より前：数えない
+                upcoming('2026-12-08', '2026-12-19'),
+                // 補講先だけが退会日より後：数える
+                upcoming('2026-12-15', '2027-01-12'),
+                // 元の授業回が今日より前で、補講先が退会日より後：数える
+                upcoming('2026-11-25', '2027-01-19'),
+                // 元の授業回と補講先の両方が退会日より後：1件と数える
+                upcoming('2027-01-05', '2027-01-26'),
+            ],
+        });
+
+        await user.click(screen.getByRole('combobox', { name: /退会日/ }));
+        await user.click(screen.getByRole('option', { name: '2026年12月末' }));
+
+        expect(
+            screen.getByText(
+                '退会日より後に、欠席連絡などが3件あります。出席記録・一覧に出なくなります。',
+            ),
+        ).toBeTruthy();
+    });
+
+    it('曜日・時間を変えたときのお知らせは、元の授業回が今日以降の記録だけを数える', async () => {
+        const user = userEvent.setup();
+        renderEdit(student(), {
+            upcomingAttendanceDates: [
+                upcoming('2026-11-25', '2026-12-12'),
+                upcoming('2026-12-08'),
+            ],
+        });
+
+        await user.click(screen.getByRole('radio', { name: /土曜/ }));
+
+        expect(
+            screen.getByText(
+                '今の曜日・時間に、これからの欠席連絡などが1件あります。変えると出席記録・一覧に出なくなります。',
+            ),
+        ).toBeTruthy();
     });
 
     it('休会の開始月は「未設定」「… もっと前の月」の下に、先月からの月を古い順に並べる', async () => {
@@ -472,6 +533,34 @@ describe('生徒の編集画面', () => {
         expect(
             screen.getByRole('group', { name: '退会日を選ぶ' }),
         ).toBeTruthy();
+    });
+
+    it('月末を選んだあとに「… 日付を指定する」を選ぶと、その日を消さずに日付の欄に出し、カレンダーは開かない', async () => {
+        const user = userEvent.setup();
+        renderEdit();
+
+        await user.click(screen.getByRole('combobox', { name: /退会日/ }));
+        await user.click(screen.getByRole('option', { name: '2026年12月末' }));
+        await user.click(screen.getByRole('combobox', { name: /退会日/ }));
+        await user.click(
+            screen.getByRole('option', { name: '… 日付を指定する' }),
+        );
+
+        expect(
+            screen.getByRole('button', { name: /^退会日：/ }).textContent,
+        ).toBe('退会日：2026年12月31日（木）');
+        expect(
+            screen.queryByRole('group', { name: '退会日を選ぶ' }),
+        ).toBeNull();
+
+        // そのまま保存すると、その日で送る
+        await user.click(screen.getByRole('button', { name: '保存' }));
+
+        expect(router.patch).toHaveBeenCalledWith(
+            '/admin/students/10',
+            expect.objectContaining({ withdrawn_on: '2026-12-31' }),
+            expect.anything(),
+        );
     });
 
     it('「保護者」の見出しの右に「必須」を付ける', () => {

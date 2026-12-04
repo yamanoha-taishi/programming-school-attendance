@@ -349,12 +349,34 @@ class StudentTest extends TestCase
             ->where('student.leave_until', '2027-03')
             ->where('student.withdrawn_on', '2027-03-31')
             ->where('student.withdrawn', false)
-            // 今日以降の授業回の記録の日付（今日の分を含む。古い順）
-            ->where('upcomingAttendanceDates', ['2026-12-02', '2026-12-08'])
+            // 今日以降の授業回の記録の日付（今日の分を含む。古い順）。補講先が無ければ null
+            ->where('upcomingAttendanceDates', [
+                ['lesson_date' => '2026-12-02', 'makeup_lesson_date' => null],
+                ['lesson_date' => '2026-12-08', 'makeup_lesson_date' => null],
+            ])
             ->where('fromGuardianId', $this->guardian->id)
             ->where('withdrawalMonthEnds.0', '2026-11-30')
             ->where('withdrawalMonthEnds.13', '2027-12-31')
             ->where('withdrawalRange', ['2026-11-30', '2027-12-31']));
+    }
+
+    public function test_edit_page_includes_records_whose_makeup_lesson_is_upcoming()
+    {
+        $student = $this->createStudent('A1', '火', 'A1');
+        // 元の授業回も補講先も今日より前：渡さない
+        $this->createAttendance($student, '2026-11-10', '2026-11-17');
+        // 元の授業回が今日より前で、補講先が今日以降：渡す
+        $this->createAttendance($student, '2026-11-24', '2027-01-12');
+        // 元の授業回も補講先も今日以降：1件として渡す
+        $this->createAttendance($student, '2026-12-08', '2027-01-19');
+
+        $response = $this->actingAs($this->staff, 'staff')->get(route('admin.students.edit', $student));
+
+        $response->assertInertia(fn (Assert $page) => $page
+            ->where('upcomingAttendanceDates', [
+                ['lesson_date' => '2026-11-24', 'makeup_lesson_date' => '2027-01-12'],
+                ['lesson_date' => '2026-12-08', 'makeup_lesson_date' => '2027-01-19'],
+            ]));
     }
 
     public function test_update_does_not_check_capacity_when_section_is_unchanged()
@@ -638,7 +660,10 @@ class StudentTest extends TestCase
     /**
      * その生徒の授業実施単位の、指定した日の授業回に、欠席の記録を作る
      */
-    private function createAttendance(Student $student, string $date): Attendance
+    /**
+     * 生徒の欠席の記録を作る。補講先の日付を渡したときは、同じ授業実施単位に補講先の授業回も作り、振替にする
+     */
+    private function createAttendance(Student $student, string $date, ?string $makeupDate = null): Attendance
     {
         if (LessonPlan::count() === 0) {
             $this->seed(LessonPlanSeeder::class);
@@ -653,11 +678,21 @@ class StudentTest extends TestCase
             'date' => $date,
         ]);
 
+        $makeupLesson = $makeupDate === null ? null : Lesson::create([
+            'lesson_plan_id' => LessonPlan::where('school_class_id', $student->school_class_id)
+                ->where('no', Lesson::count() + 1)
+                ->firstOrFail()
+                ->id,
+            'section_id' => $student->section_id,
+            'date' => $makeupDate,
+        ]);
+
         return Attendance::create([
             'student_id' => $student->id,
             'lesson_id' => $lesson->id,
             'status' => '欠席',
-            'makeup_type' => '未定',
+            'makeup_type' => $makeupLesson === null ? '未定' : '振替',
+            'makeup_lesson_id' => $makeupLesson?->id,
         ]);
     }
 }
