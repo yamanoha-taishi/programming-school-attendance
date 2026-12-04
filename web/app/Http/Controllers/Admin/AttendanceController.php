@@ -291,11 +291,6 @@ class AttendanceController extends Controller
     }
 
     /**
-     * 同じ生徒が同じ日の同じ回に入れられる補講の数を超えていないか確認する。
-     * 振替は1回分まで、30分前補講は2回分（1時間前補講）まで。振替と30分前補講は一緒に受けられる。
-     * 選び直しのときは、この欠席の記録そのものは数えない。
-     */
-    /**
      * 補講先の授業回の日が、その生徒の退会日より後なら受け付けない。
      * 補講の日には出席記録・一覧に出ず、補講先の出欠も記録できないため。
      * 補講先の候補は授業実施単位ごとに渡しているので、候補からは外さず、保存のときに止める
@@ -311,6 +306,11 @@ class AttendanceController extends Controller
         }
     }
 
+    /**
+     * 同じ生徒が同じ日の同じ回に入れられる補講の数を超えていないか確認する。
+     * 振替は1回分まで、30分前補講は2回分（1時間前補講）まで。振替と30分前補講は一緒に受けられる。
+     * 選び直しのときは、この欠席の記録そのものは数えない。
+     */
     private function ensureMakeupLessonHasRoom(Student $student, Lesson $lesson, string $makeupType, int $makeupLessonId): void
     {
         $otherTypes = $this->sameSessionMakeups($student->id, Lesson::findOrFail($makeupLessonId))
