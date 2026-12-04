@@ -32,7 +32,8 @@ return [
     'array' => ':attributeの値が正しくありません。',
     'regex' => ':attributeの形式が正しくありません。',
     'date' => ':attributeは正しい日付で入力してください。',
-    'date_format' => ':attributeは正しい形式（:format）で入力してください。',
+    // 書式の記号（Y-m-d など）は使う人に分からないので、文に出さない
+    'date_format' => ':attributeは正しい日付の形で入力してください。',
     'after' => ':attributeは、:dateより後の日付にしてください。',
     'after_or_equal' => ':attributeは、:dateと同じか後の日付にしてください。',
     'before' => ':attributeは、:dateより前の日付にしてください。',
