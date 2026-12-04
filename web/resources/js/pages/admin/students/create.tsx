@@ -60,6 +60,7 @@ export default function StudentsCreate({
                     onSubmit={submit}
                     cancelHref={backHref}
                     onCancelClick={guard(backHref)}
+                    creating
                 />
             </div>
 

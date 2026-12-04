@@ -212,6 +212,33 @@ describe('生徒の編集画面', () => {
         ).toBeNull();
         expect(screen.getByText('鈴木 大輔')).toBeTruthy();
         expect(screen.getByText('0002')).toBeTruthy();
+        // 編集画面には、新しい家族の案内を出さない
+        expect(
+            screen.queryByText(
+                '新しいご家族のときは、先に管理メニューの「保護者一覧」から保護者を登録してください。',
+            ),
+        ).toBeNull();
+    });
+
+    it('保護者を選ぶシートで検索して0件のときは、一致しないことと新しい家族の案内を出す', async () => {
+        const user = userEvent.setup();
+        renderEdit();
+
+        await user.click(screen.getByRole('button', { name: '保護者を変更' }));
+        await user.type(
+            screen.getByRole('searchbox', { name: '保護者を検索' }),
+            '高橋',
+        );
+
+        expect(screen.getByText('該当 0件／全2件')).toBeTruthy();
+        expect(
+            screen.getByText('「高橋」に一致する保護者はいません'),
+        ).toBeTruthy();
+        expect(
+            screen.getByText(
+                '新しいご家族のときは、先に管理メニューの「保護者一覧」から保護者を登録してください。',
+            ),
+        ).toBeTruthy();
     });
 
     it('保護者を選ぶシートで、苗字が同じ保護者を「候補」にまとめて上に出し、検索したら小見出しを出さない', async () => {
@@ -765,6 +792,12 @@ describe('生徒の登録画面', () => {
         expect(screen.getByText('授業クラスを選ぶと表示されます')).toBeTruthy();
         expect(
             screen.getByRole('button', { name: '保護者を選ぶ' }),
+        ).toBeTruthy();
+        // 登録画面だけ、保護者のボタンの下に新しい家族の案内を出す
+        expect(
+            screen.getByText(
+                '新しいご家族のときは、先に管理メニューの「保護者一覧」から保護者を登録してください。',
+            ),
         ).toBeTruthy();
     });
 

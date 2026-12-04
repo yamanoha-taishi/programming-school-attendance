@@ -4,7 +4,9 @@ import { CalendarDays, Info } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent, MouseEvent, ReactNode } from 'react';
 import DayCalendar from '@/components/admin/day-calendar';
-import GuardianPicker from '@/components/admin/guardian-picker';
+import GuardianPicker, {
+    NEW_FAMILY_HINT,
+} from '@/components/admin/guardian-picker';
 import SectionPicker from '@/components/admin/section-picker';
 import FieldLabel, { RequiredBadge } from '@/components/field-label';
 import {
@@ -81,6 +83,7 @@ export default function StudentForm({
     withdrawn = false,
     original = null,
     upcomingAttendanceDates = [],
+    creating = false,
 }: {
     form: InertiaFormProps<StudentFormData>;
     options: StudentFormOptions;
@@ -94,6 +97,8 @@ export default function StudentForm({
     original?: { schoolClassId: number; sectionId: number } | null;
     // その生徒の、元の授業回か補講先の日付が今日以降の出席記録（編集のときだけ。元の授業回の日付の古い順）
     upcomingAttendanceDates?: UpcomingAttendance[];
+    // 登録画面。保護者のボタンの下に、新しい家族の案内を出す
+    creating?: boolean;
 }) {
     const { data, setData, errors } = form;
 
@@ -380,6 +385,11 @@ export default function StudentForm({
                         inputId="guardian_id"
                         message={errors.guardian_id}
                     />
+                    {creating && (
+                        <p className="text-sm text-muted-foreground">
+                            {NEW_FAMILY_HINT}
+                        </p>
+                    )}
                 </div>
             </FormSection>
 
