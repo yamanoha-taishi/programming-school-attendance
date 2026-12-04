@@ -7,7 +7,7 @@ import PageHeader from '@/components/admin/page-header';
 import RejoinDialog from '@/components/admin/rejoin-dialog';
 import StudentForm, { Notice } from '@/components/admin/student-form';
 import { Button } from '@/components/ui/button';
-import { formatFullDate, omitKeys } from '@/lib/student';
+import { formatFullDate, fromGuardianQuery, omitKeys } from '@/lib/student';
 import { edit as editGuardian } from '@/routes/admin/guardians';
 import { destroy, index, update } from '@/routes/admin/students';
 import type {
@@ -18,10 +18,11 @@ import type {
 
 type Props = StudentFormOptions & {
     student: StudentDetail;
-    // その生徒の、今日以降の授業回の出席記録の件数
-    upcomingAttendanceCount: number;
-    // 保護者の編集画面から来たか（戻る・保存・削除のあとに保護者の編集画面へ戻す）
-    from: 'guardian' | null;
+    // その生徒の、今日以降の出席記録の授業回の日付（古い順）
+    upcomingAttendanceDates: string[];
+    // 保護者の編集画面から来たときの、開いた元の保護者。戻る・保存・削除のあとはこの保護者の編集画面へ戻す
+    // （編集で保護者を変えても、元の保護者に戻る）
+    fromGuardianId: number | null;
     // 退会日の月末の選択肢と、「日付を指定する」で選べる範囲
     withdrawalMonthEnds: string[];
     withdrawalRange: [string, string];
@@ -35,8 +36,8 @@ export default function StudentsEdit(props: Props) {
 
 function StudentEditor({
     student,
-    upcomingAttendanceCount,
-    from,
+    upcomingAttendanceDates,
+    fromGuardianId,
     withdrawalMonthEnds,
     withdrawalRange,
     today,
@@ -61,13 +62,15 @@ function StudentEditor({
     );
     const [processing, setProcessing] = useState(false);
 
-    const fromGuardian = from === 'guardian';
-    const fromQuery = fromGuardian ? { from: 'guardian' } : {};
-    // 戻り先：保護者の編集画面から来たらそこへ。退会した生徒は、退会した生徒の一覧へ（同じ側に戻す）
-    const backHref = fromGuardian
-        ? editGuardian(student.guardian_id).url
-        : index({ query: student.withdrawn ? { status: 'withdrawn' } : {} })
-              .url;
+    const fromQuery = fromGuardianQuery(fromGuardianId);
+    // 戻り先：保護者の編集画面から来たら、開いた元の保護者の編集画面へ。
+    // 退会した生徒は、退会した生徒の一覧へ（同じ側に戻す）
+    const backHref =
+        fromGuardianId !== null
+            ? editGuardian(fromGuardianId).url
+            : index({
+                  query: student.withdrawn ? { status: 'withdrawn' } : {},
+              }).url;
 
     const schoolClass = options.schoolClasses.find(
         (item) => item.id === student.school_class_id,
@@ -153,7 +156,7 @@ function StudentEditor({
                         schoolClassId: student.school_class_id,
                         sectionId: student.section_id,
                     }}
-                    upcomingAttendanceCount={upcomingAttendanceCount}
+                    upcomingAttendanceDates={upcomingAttendanceDates}
                 />
 
                 {/* 削除。保存のボタンから離して、一番下に置く */}
@@ -201,7 +204,7 @@ function StudentEditor({
                         school_class_id: student.school_class_id,
                         section_id: student.section_id,
                     }}
-                    fromGuardian={fromGuardian}
+                    fromGuardianId={fromGuardianId}
                 />
             )}
 

@@ -113,7 +113,10 @@ export default function StudentsIndex({
                     <p className="px-3 py-12 text-center text-base font-semibold">
                         {withdrawn
                             ? '退会した生徒はいません'
-                            : '生徒はまだ登録されていません'}
+                            : withdrawnTotal > 0
+                              ? // 退会した生徒だけがいるとき（1人も登録されていないわけではない）
+                                '在籍中の生徒はいません'
+                              : '生徒はまだ登録されていません'}
                     </p>
                 </>
             ) : (

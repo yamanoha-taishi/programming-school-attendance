@@ -56,7 +56,7 @@ export default function StudentForm({
     withdrawal = null,
     withdrawn = false,
     original = null,
-    upcomingAttendanceCount = 0,
+    upcomingAttendanceDates = [],
 }: {
     form: InertiaFormProps<StudentFormData>;
     options: StudentFormOptions;
@@ -68,8 +68,8 @@ export default function StudentForm({
     withdrawn?: boolean;
     // 編集する前の授業クラス・曜日・時間（編集のときだけ）
     original?: { schoolClassId: number; sectionId: number } | null;
-    // その生徒の、今日以降の出席記録の件数（編集のときだけ）
-    upcomingAttendanceCount?: number;
+    // その生徒の、今日以降の出席記録の授業回の日付（編集のときだけ。古い順）
+    upcomingAttendanceDates?: string[];
 }) {
     const { data, setData, errors } = form;
     const messages = Object.values(errors).filter(
@@ -92,12 +92,36 @@ export default function StudentForm({
             options.leaveEarlierMonths.includes(data.leave_from),
     );
 
+    // 退会日で「日付を指定する」を選んでいるか。保存した退会日が月末でなければ、開いたときから選んだ形にする
+    const [withdrawalCustom, setWithdrawalCustom] = useState(
+        withdrawal !== null &&
+            data.withdrawn_on !== '' &&
+            !withdrawal.monthEnds.includes(data.withdrawn_on),
+    );
+
     function submit(event: FormEvent<HTMLFormElement>) {
         event.preventDefault();
 
-        // 「もっと前の月」を選んだまま月を選んでいなければ、送らずに知らせる（送ると「休会なし」で保存されるため）
+        // 「もっと前の月」「日付を指定する」を選んだまま月・日を選んでいなければ、送らずに知らせる
+        // （送ると「休会なし」「退会日なし」で保存されるため）
+        const missing: Partial<Record<keyof StudentFormData, string>> = {};
+
         if (leaveEarlier && data.leave_from === '') {
-            form.setError('leave_from', '開始月を選んでください。');
+            missing.leave_from = '開始月を選んでください。';
+        }
+
+        if (
+            !withdrawn &&
+            withdrawal !== null &&
+            withdrawalCustom &&
+            data.withdrawn_on === ''
+        ) {
+            missing.withdrawn_on = '退会日を選んでください。';
+        }
+
+        if (Object.keys(missing).length > 0) {
+            form.clearErrors();
+            form.setError(missing);
 
             return;
         }
@@ -277,11 +301,17 @@ export default function StudentForm({
                     </div>
 
                     <div className="grid gap-2">
-                        <FieldLabel htmlFor="section_id" required>
+                        <FieldLabel
+                            htmlFor="section_id"
+                            id="section_id-label"
+                            required
+                        >
                             曜日・時間
                         </FieldLabel>
                         <SectionPicker
                             name="section_id"
+                            id="section_id"
+                            labelledBy="section_id-label"
                             sections={schoolClass?.sections ?? null}
                             value={data.section_id}
                             onChange={(id) => setData('section_id', id)}
@@ -289,13 +319,14 @@ export default function StudentForm({
                             ownSectionId={original?.sectionId ?? null}
                             invalid={Boolean(errors.section_id)}
                         />
-                        {placementChanged && upcomingAttendanceCount > 0 && (
-                            <Notice>
-                                今の曜日・時間に、これからの欠席連絡などが
-                                {upcomingAttendanceCount}
-                                件あります。変えると出席記録・一覧に出なくなります。
-                            </Notice>
-                        )}
+                        {placementChanged &&
+                            upcomingAttendanceDates.length > 0 && (
+                                <Notice>
+                                    今の曜日・時間に、これからの欠席連絡などが
+                                    {upcomingAttendanceDates.length}
+                                    件あります。変えると出席記録・一覧に出なくなります。
+                                </Notice>
+                            )}
                     </div>
                 </FormSection>
             )}
@@ -344,10 +375,15 @@ export default function StudentForm({
                 <FormSection id="withdrawal" title="退会">
                     <WithdrawalField
                         value={data.withdrawn_on}
-                        onChange={(value) => setData('withdrawn_on', value)}
+                        custom={withdrawalCustom}
+                        onChange={(value, custom) => {
+                            setWithdrawalCustom(custom);
+                            setData('withdrawn_on', value);
+                            form.clearErrors('withdrawn_on');
+                        }}
                         options={withdrawal}
                         invalid={Boolean(errors.withdrawn_on)}
-                        upcomingAttendanceCount={upcomingAttendanceCount}
+                        upcomingAttendanceDates={upcomingAttendanceDates}
                     />
                 </FormSection>
             )}
@@ -568,24 +604,31 @@ function MonthSelect({
 // 退会日。ふだんは月末を選び、月の途中は「日付を指定する」でカレンダーから選ぶ
 function WithdrawalField({
     value,
+    custom,
     onChange,
     options,
     invalid,
-    upcomingAttendanceCount,
+    upcomingAttendanceDates,
 }: {
     value: string;
-    onChange: (value: string) => void;
+    // 「日付を指定する」を選んでいるか（選んだまま日が無いと保存できないので、フォームの側で持つ）
+    custom: boolean;
+    // 退会日（"2026-12-31"。未設定なら空）と、「日付を指定する」を選んでいるか
+    onChange: (value: string, custom: boolean) => void;
     options: WithdrawalOptions;
     invalid: boolean;
-    upcomingAttendanceCount: number;
+    // その生徒の、今日以降の出席記録の授業回の日付
+    upcomingAttendanceDates: string[];
 }) {
     const isListed = value === '' || options.monthEnds.includes(value);
-    // 「日付を指定する」を選んでいるか。保存した日が月末でなければ、開いたときから指定にする
-    const [custom, setCustom] = useState(!isListed);
-    const [initial] = useState(value);
     // 日付の欄の下のカレンダーを開いているか（押すと開き、日を選ぶと閉じる）
     const [calendarOpen, setCalendarOpen] = useState(false);
     const selectValue = custom ? CUSTOM : value === '' ? NONE : value;
+    // 退会日より後の記録（出席記録・一覧に出なくなる）の件数
+    const afterWithdrawal =
+        value === ''
+            ? 0
+            : upcomingAttendanceDates.filter((date) => date > value).length;
 
     return (
         <div className="grid gap-2">
@@ -594,25 +637,23 @@ function WithdrawalField({
                 value={selectValue}
                 onValueChange={(next) => {
                     if (next === CUSTOM) {
-                        setCustom(true);
                         // 選び直すまでは、今の日付のまま（月末から指定に変えたときは空にする）
-                        onChange(isListed ? '' : value);
+                        onChange(custom && !isListed ? value : '', true);
                         // まだ日が無いときは、すぐ選べるようにカレンダーを開いて出す
-                        setCalendarOpen(isListed);
+                        setCalendarOpen(!custom || isListed);
 
                         return;
                     }
 
-                    setCustom(false);
                     setCalendarOpen(false);
-                    onChange(next === NONE ? '' : next);
+                    onChange(next === NONE ? '' : next, false);
                 }}
             >
                 <SelectTrigger
                     id="withdrawn_on"
                     className="w-full data-[unset]:text-text-faint"
                     data-unset={selectValue === NONE || undefined}
-                    aria-invalid={invalid || undefined}
+                    aria-invalid={(invalid && !custom) || undefined}
                 >
                     <SelectValue>
                         {custom ? '日付を指定する' : undefined}
@@ -633,20 +674,25 @@ function WithdrawalField({
 
             {custom && (
                 <>
-                    {/* 日付の欄。入力欄と同じ形（白い枠・高さ44px・16px）で、押すとカレンダーを開く */}
+                    {/* 日付の欄。入力欄と同じ形（白い枠・高さ44px・16px）で、押すとカレンダーを開く。
+                        読み上げソフトでは「退会日：2026年12月12日（土）」のように、選んだ日も読む */}
                     <button
                         type="button"
-                        aria-label="退会日の日付"
                         aria-expanded={calendarOpen}
                         aria-invalid={invalid || undefined}
                         onClick={() => setCalendarOpen((open) => !open)}
                         className="flex h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-left text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive"
                     >
-                        {value === '' ? (
-                            <span className="text-text-faint">日付を選ぶ</span>
-                        ) : (
-                            <span>{formatDateWithWeekday(value)}</span>
-                        )}
+                        <span>
+                            <span className="sr-only">退会日：</span>
+                            {value === '' ? (
+                                <span className="text-text-faint">
+                                    日付を選ぶ
+                                </span>
+                            ) : (
+                                formatDateWithWeekday(value)
+                            )}
+                        </span>
                         <CalendarDays
                             aria-hidden
                             className="size-5 shrink-0 text-muted-foreground"
@@ -657,7 +703,7 @@ function WithdrawalField({
                             label="退会日を選ぶ"
                             value={value}
                             onSelect={(date) => {
-                                onChange(date);
+                                onChange(date, true);
                                 setCalendarOpen(false);
                             }}
                             today={options.today}
@@ -672,16 +718,12 @@ function WithdrawalField({
                 この日まで在籍し、次の日から出席記録・一覧に出なくなります。
             </p>
 
-            {value !== '' &&
-                value !== initial &&
-                value < options.today &&
-                upcomingAttendanceCount > 0 && (
-                    <Notice>
-                        今の曜日・時間に、これからの欠席連絡などが
-                        {upcomingAttendanceCount}
-                        件あります。変えると出席記録・一覧に出なくなります。
-                    </Notice>
-                )}
+            {afterWithdrawal > 0 && (
+                <Notice>
+                    退会日より後に、欠席連絡などが{afterWithdrawal}
+                    件あります。出席記録・一覧に出なくなります。
+                </Notice>
+            )}
         </div>
     );
 }

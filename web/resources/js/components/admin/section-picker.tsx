@@ -8,6 +8,8 @@ import type { SectionOption } from '@/types';
  */
 export default function SectionPicker({
     name,
+    id,
+    labelledBy,
     sections,
     value,
     onChange,
@@ -16,6 +18,9 @@ export default function SectionPicker({
     invalid = false,
 }: {
     name: string;
+    // ラジオの並びの id と、それを名付けるラベルの id（ラベル「曜日・時間」と aria-labelledby でつなぐ）
+    id: string;
+    labelledBy: string;
     // 選んだ授業クラスの曜日・時間。授業クラスを選ぶ前は null
     sections: SectionOption[] | null;
     value: number | null;
@@ -33,8 +38,9 @@ export default function SectionPicker({
                 </p>
             ) : (
                 <div
+                    id={id}
                     role="radiogroup"
-                    aria-label="曜日・時間"
+                    aria-labelledby={labelledBy}
                     aria-invalid={invalid || undefined}
                     className="grid gap-2"
                 >

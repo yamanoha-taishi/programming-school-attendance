@@ -16,6 +16,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
+import { fromGuardianQuery } from '@/lib/student';
 import { rejoin } from '@/routes/admin/students';
 import type { SchoolClassOption } from '@/types';
 
@@ -38,7 +39,7 @@ export default function RejoinDialog({
     schoolClasses,
     capacity,
     initial,
-    fromGuardian,
+    fromGuardianId,
 }: {
     open: boolean;
     onClose: () => void;
@@ -50,7 +51,8 @@ export default function RejoinDialog({
     capacity: number;
     // 選び直す欄の、はじめの値（退会したときの学年・授業クラス・曜日・時間）
     initial: RejoinFormData;
-    fromGuardian: boolean;
+    // 保護者の編集画面から来たときの、開いた元の保護者（戻り先を持ち回す）
+    fromGuardianId: number | null;
 }) {
     const form = useForm<RejoinFormData>(initial);
     const { data, setData, errors } = form;
@@ -79,7 +81,7 @@ export default function RejoinDialog({
         event.preventDefault();
         form.patch(
             rejoin(studentId, {
-                query: fromGuardian ? { from: 'guardian' } : {},
+                query: fromGuardianQuery(fromGuardianId),
             }).url,
             {
                 preserveScroll: true,
@@ -174,11 +176,17 @@ export default function RejoinDialog({
                     </div>
 
                     <div className="grid gap-2">
-                        <FieldLabel htmlFor="rejoin-section" required>
+                        <FieldLabel
+                            htmlFor="rejoin-section"
+                            id="rejoin-section-label"
+                            required
+                        >
                             曜日・時間
                         </FieldLabel>
                         <SectionPicker
                             name="rejoin_section_id"
+                            id="rejoin-section"
+                            labelledBy="rejoin-section-label"
                             sections={schoolClass?.sections ?? null}
                             value={data.section_id}
                             onChange={(id) => setData('section_id', id)}

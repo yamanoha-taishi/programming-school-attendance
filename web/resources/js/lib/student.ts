@@ -208,3 +208,12 @@ export function splitByFamilyName<
 
     return { candidates, others };
 }
+
+// 保護者の編集画面から開いたときに、戻り先（開いた元の保護者）を送信先へ持ち回すクエリ
+export function fromGuardianQuery(
+    fromGuardianId: number | null,
+): Record<string, string | number> {
+    return fromGuardianId === null
+        ? {}
+        : { from: 'guardian', guardian: fromGuardianId };
+}

@@ -2,20 +2,21 @@ import { Head, useForm } from '@inertiajs/react';
 import { useUnsavedChangesGuard } from '@/components/admin/guardian-form';
 import PageHeader from '@/components/admin/page-header';
 import StudentForm from '@/components/admin/student-form';
-import { omitKeys } from '@/lib/student';
+import { fromGuardianQuery, omitKeys } from '@/lib/student';
 import { edit as editGuardian } from '@/routes/admin/guardians';
 import { index, store } from '@/routes/admin/students';
 import type { StudentFormData, StudentFormOptions } from '@/types';
 
 export default function StudentsCreate({
     guardianId,
-    from,
+    fromGuardianId,
     ...options
 }: StudentFormOptions & {
-    // 保護者の編集画面の「＋ 生徒を追加」から来たときの保護者
+    // 保護者の編集画面の「＋ 生徒を追加」から来たときの保護者（選んだ状態で始める）
     guardianId: number | null;
-    // 保護者の編集画面から来たか（戻る・保存のあとに保護者の編集画面へ戻す）
-    from: 'guardian' | null;
+    // 保護者の編集画面から来たときの、開いた元の保護者。戻る・保存のあとはこの保護者の編集画面へ戻す
+    // （登録で別の保護者を選んでも、元の保護者に戻る）
+    fromGuardianId: number | null;
 }) {
     const form = useForm<StudentFormData>({
         name: '',
@@ -33,14 +34,14 @@ export default function StudentsCreate({
     });
     const { guard, dialog } = useUnsavedChangesGuard(form.isDirty);
 
-    const fromGuardian = from === 'guardian' && guardianId !== null;
-    const backHref = fromGuardian ? editGuardian(guardianId).url : index().url;
+    const backHref =
+        fromGuardianId !== null
+            ? editGuardian(fromGuardianId).url
+            : index().url;
 
     function submit() {
         form.transform((data) => omitKeys(data, ['withdrawn_on']));
-        form.post(
-            store({ query: fromGuardian ? { from: 'guardian' } : {} }).url,
-        );
+        form.post(store({ query: fromGuardianQuery(fromGuardianId) }).url);
     }
 
     return (

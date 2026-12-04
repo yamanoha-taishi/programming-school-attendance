@@ -95,7 +95,8 @@ class StudentController extends Controller
             ...$this->formOptions(),
             // 保護者の編集画面の「＋ 生徒を追加」から来たときは、その保護者を選んだ状態で始める
             'guardianId' => Guardian::whereKey($guardianId)->exists() ? $guardianId : null,
-            'from' => $this->from($request),
+            // 保護者の編集画面から開いたときの、開いた元の保護者（戻り先）
+            'fromGuardianId' => $this->fromGuardianId($request),
             'leaveFromMonths' => StudentPeriods::leaveFromMonths(),
             'leaveEarlierMonths' => StudentPeriods::earlierLeaveMonths(),
             'leaveUntilMonths' => StudentPeriods::leaveMonths(),
@@ -138,9 +139,10 @@ class StudentController extends Controller
                 'withdrawn_on' => $student->withdrawn_on?->toDateString(),
                 'withdrawn' => ! $student->isEnrolledOn($today),
             ],
-            // 授業を変えたとき・退会日を過去にしたときに、消えずに残る記録があることを知らせるため
-            'upcomingAttendanceCount' => $this->upcomingAttendanceCount($student),
-            'from' => $this->from($request),
+            // 授業を変えたとき・退会日を決めたときに、出席記録・一覧に出なくなる記録があることを知らせるため
+            'upcomingAttendanceDates' => $this->upcomingAttendanceDates($student),
+            // 保護者の編集画面から開いたときの、開いた元の保護者（戻り先）
+            'fromGuardianId' => $this->fromGuardianId($request, $student),
             'leaveFromMonths' => StudentPeriods::leaveFromMonths($student->leave_from),
             'leaveEarlierMonths' => StudentPeriods::earlierLeaveMonths($student->leave_from),
             'leaveUntilMonths' => StudentPeriods::leaveMonths($student->leave_until),
@@ -208,7 +210,7 @@ class StudentController extends Controller
 
         return to_route('admin.students.edit', [
             'student' => $student,
-            ...($this->from($request) === 'guardian' ? ['from' => 'guardian'] : []),
+            ...$this->fromGuardianQuery($this->fromGuardianId($request, $student)),
         ]);
     }
 
@@ -219,8 +221,10 @@ class StudentController extends Controller
 
         Inertia::flash('toast', ['type' => 'success', 'message' => "{$student->name}さんを削除しました"]);
 
-        if ($this->from($request) === 'guardian') {
-            return to_route('admin.guardians.edit', $student->guardian_id);
+        $fromGuardianId = $this->fromGuardianId($request, $student);
+
+        if ($fromGuardianId !== null) {
+            return to_route('admin.guardians.edit', $fromGuardianId);
         }
 
         return to_route('admin.students.index');
@@ -308,31 +312,62 @@ class StudentController extends Controller
     }
 
     /**
-     * その生徒の、今日以降の授業回の出席記録（欠席・遅刻の事前連絡、補講予定）の件数
+     * その生徒の、今日以降の出席記録（欠席・遅刻の事前連絡、補講予定）の授業回の日付（古い順。記録1件につき1つ）。
+     * 画面で、授業を変えたときは全部の件数を、退会日を決めたときは退会日より後の件数を数える
+     *
+     * @return list<string>
      */
-    private function upcomingAttendanceCount(Student $student): int
+    private function upcomingAttendanceDates(Student $student): array
     {
-        return Attendance::query()
+        return array_values(Attendance::query()
             ->where('student_id', $student->id)
             ->whereHas('lesson', fn (Builder $query) => $query->whereDate('date', '>=', today()->toDateString()))
-            ->count();
+            ->with('lesson')
+            ->get()
+            ->map(fn (Attendance $attendance) => $attendance->lesson->date->toDateString())
+            ->sort()
+            ->all());
     }
 
     /**
-     * 保護者の編集画面から開いたか（?from=guardian）
+     * 保護者の編集画面から開いたときの、開いた元の保護者の ID（?from=guardian&guardian=ID）。
+     * 編集で保護者を変えて保存しても、開いた元の保護者の編集画面に戻すため、ID を持ち回す。
+     * guardian が無い・見つからないときは、編集している生徒の今の保護者にする
      */
-    private function from(Request $request): ?string
+    private function fromGuardianId(Request $request, ?Student $student = null): ?int
     {
-        return $request->query('from') === 'guardian' ? 'guardian' : null;
+        if ($request->query('from') !== 'guardian') {
+            return null;
+        }
+
+        $guardianId = (int) $request->query('guardian');
+
+        if (Guardian::whereKey($guardianId)->exists()) {
+            return $guardianId;
+        }
+
+        return $student?->guardian_id;
     }
 
     /**
-     * 保存したあとの行き先。保護者の編集画面から開いたときは、その保護者の編集画面へ戻す
+     * 戻り先の保護者の編集画面へ持ち回すクエリ（?from=guardian&guardian=ID）
+     *
+     * @return array<string, string|int>
+     */
+    private function fromGuardianQuery(?int $guardianId): array
+    {
+        return $guardianId === null ? [] : ['from' => 'guardian', 'guardian' => $guardianId];
+    }
+
+    /**
+     * 保存したあとの行き先。保護者の編集画面から開いたときは、開いた元の保護者の編集画面へ戻す
      */
     private function redirectAfterSave(Request $request, Student $student): RedirectResponse
     {
-        if ($this->from($request) === 'guardian') {
-            return to_route('admin.guardians.edit', $student->guardian_id);
+        $fromGuardianId = $this->fromGuardianId($request, $student);
+
+        if ($fromGuardianId !== null) {
+            return to_route('admin.guardians.edit', $fromGuardianId);
         }
 
         // 退会した生徒を直したときは、退会した生徒の一覧へ戻す（同じ側に戻す）

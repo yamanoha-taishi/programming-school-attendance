@@ -139,12 +139,18 @@ export default function GuardiansEdit({
                                     <Link
                                         href={
                                             editStudent(student.id, {
-                                                query: { from: 'guardian' },
+                                                query: {
+                                                    from: 'guardian',
+                                                    guardian: guardian.id,
+                                                },
                                             }).url
                                         }
                                         onClick={guard(
                                             editStudent(student.id, {
-                                                query: { from: 'guardian' },
+                                                query: {
+                                                    from: 'guardian',
+                                                    guardian: guardian.id,
+                                                },
                                             }).url,
                                         )}
                                         className="flex min-h-11 items-center gap-2 px-3 py-2"

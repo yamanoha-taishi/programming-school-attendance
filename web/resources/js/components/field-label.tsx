@@ -14,19 +14,26 @@ export function RequiredBadge() {
 // ログイン・パスワードの再設定のように、項目が少なく全部必須の画面では使わない（ふつうの Label にする）
 export default function FieldLabel({
     htmlFor,
+    id,
     children,
     required = false,
 }: {
     htmlFor: string;
+    // ラベルの id（入力欄ではない要素から aria-labelledby で指すとき。曜日・時間のラジオの並びなど）
+    id?: string;
     children: string;
     required?: boolean;
 }) {
     if (!required) {
-        return <Label htmlFor={htmlFor}>{children}（任意）</Label>;
+        return (
+            <Label htmlFor={htmlFor} id={id}>
+                {children}（任意）
+            </Label>
+        );
     }
 
     return (
-        <Label htmlFor={htmlFor} className="flex items-center gap-1.5">
+        <Label htmlFor={htmlFor} id={id} className="flex items-center gap-1.5">
             {children}
             <RequiredBadge />
         </Label>
