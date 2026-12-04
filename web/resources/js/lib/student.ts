@@ -43,6 +43,16 @@ export function formatFullDate(date: string): string {
     return `${year}年${month}月${day}日`;
 }
 
+const WEEKDAYS = ['日', '月', '火', '水', '木', '金', '土'];
+
+// 退会日の日付の欄に出す形。"2026-12-12" → "2026年12月12日（土）"
+export function formatDateWithWeekday(date: string): string {
+    const { year, month, day } = parts(date);
+    const weekday = WEEKDAYS[new Date(year, month - 1, day).getDay()];
+
+    return `${year}年${month}月${day}日（${weekday}）`;
+}
+
 // 一覧のタグの月。1年以上先の月にだけ年を付ける（今日が 2026-12-02 なら "2027-03" → "3月"、"2027-12" → "2027年12月"）
 function shortMonth(date: string, today: string): string {
     const target = parts(date);

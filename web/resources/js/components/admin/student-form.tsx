@@ -1,12 +1,12 @@
 import { Link } from '@inertiajs/react';
 import type { InertiaFormProps } from '@inertiajs/react';
-import { Info } from 'lucide-react';
+import { CalendarDays, Info } from 'lucide-react';
 import { useState } from 'react';
 import type { FormEvent, MouseEvent, ReactNode } from 'react';
 import DayCalendar from '@/components/admin/day-calendar';
 import GuardianPicker from '@/components/admin/guardian-picker';
 import SectionPicker from '@/components/admin/section-picker';
-import FieldLabel from '@/components/field-label';
+import FieldLabel, { RequiredBadge } from '@/components/field-label';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import {
@@ -20,6 +20,7 @@ import {
 import { Textarea } from '@/components/ui/textarea';
 import {
     GENDER_OPTIONS,
+    formatDateWithWeekday,
     formatMonth,
     formatWithdrawalDate,
 } from '@/lib/student';
@@ -299,7 +300,7 @@ export default function StudentForm({
                 </FormSection>
             )}
 
-            <FormSection id="guardian" title="保護者">
+            <FormSection id="guardian" title="保護者" required>
                 <GuardianPicker
                     guardians={options.guardians}
                     value={data.guardian_id}
@@ -374,11 +375,14 @@ function FormSection({
     id,
     title,
     first = false,
+    required = false,
     children,
 }: {
     id: string;
     title: string;
     first?: boolean;
+    // 入力が1つだけでラベルを置かないまとまり（保護者）は、見出しの右に「必須」を付ける
+    required?: boolean;
     children: ReactNode;
 }) {
     return (
@@ -390,9 +394,10 @@ function FormSection({
         >
             <h2
                 id={`${id}-heading`}
-                className="text-sm font-bold text-muted-foreground"
+                className="flex items-center gap-1.5 text-sm font-bold text-muted-foreground"
             >
                 {title}
+                {required && <RequiredBadge />}
             </h2>
             {children}
         </section>
@@ -578,6 +583,8 @@ function WithdrawalField({
     // 「日付を指定する」を選んでいるか。保存した日が月末でなければ、開いたときから指定にする
     const [custom, setCustom] = useState(!isListed);
     const [initial] = useState(value);
+    // 日付の欄の下のカレンダーを開いているか（押すと開き、日を選ぶと閉じる）
+    const [calendarOpen, setCalendarOpen] = useState(false);
     const selectValue = custom ? CUSTOM : value === '' ? NONE : value;
 
     return (
@@ -590,11 +597,14 @@ function WithdrawalField({
                         setCustom(true);
                         // 選び直すまでは、今の日付のまま（月末から指定に変えたときは空にする）
                         onChange(isListed ? '' : value);
+                        // まだ日が無いときは、すぐ選べるようにカレンダーを開いて出す
+                        setCalendarOpen(isListed);
 
                         return;
                     }
 
                     setCustom(false);
+                    setCalendarOpen(false);
                     onChange(next === NONE ? '' : next);
                 }}
             >
@@ -623,19 +633,38 @@ function WithdrawalField({
 
             {custom && (
                 <>
-                    <p className="text-sm">
-                        {value === ''
-                            ? '日付を選んでください'
-                            : `${formatWithdrawalDate(value)}`}
-                    </p>
-                    <DayCalendar
-                        label="退会日を選ぶ"
-                        value={value}
-                        onSelect={onChange}
-                        today={options.today}
-                        min={options.range[0]}
-                        max={options.range[1]}
-                    />
+                    {/* 日付の欄。入力欄と同じ形（白い枠・高さ44px・16px）で、押すとカレンダーを開く */}
+                    <button
+                        type="button"
+                        aria-label="退会日の日付"
+                        aria-expanded={calendarOpen}
+                        aria-invalid={invalid || undefined}
+                        onClick={() => setCalendarOpen((open) => !open)}
+                        className="flex h-11 w-full items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-left text-base shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 aria-invalid:border-destructive"
+                    >
+                        {value === '' ? (
+                            <span className="text-text-faint">日付を選ぶ</span>
+                        ) : (
+                            <span>{formatDateWithWeekday(value)}</span>
+                        )}
+                        <CalendarDays
+                            aria-hidden
+                            className="size-5 shrink-0 text-muted-foreground"
+                        />
+                    </button>
+                    {calendarOpen && (
+                        <DayCalendar
+                            label="退会日を選ぶ"
+                            value={value}
+                            onSelect={(date) => {
+                                onChange(date);
+                                setCalendarOpen(false);
+                            }}
+                            today={options.today}
+                            min={options.range[0]}
+                            max={options.range[1]}
+                        />
+                    )}
                 </>
             )}
 
