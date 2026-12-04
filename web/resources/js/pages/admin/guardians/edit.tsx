@@ -242,7 +242,7 @@ export default function GuardiansEdit({
                         id="basic-heading"
                         className="text-sm font-bold text-muted-foreground"
                     >
-                        基本情報を直す
+                        基本情報
                     </h2>
                     <GuardianForm
                         form={form}
