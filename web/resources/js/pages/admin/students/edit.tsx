@@ -14,12 +14,13 @@ import type {
     StudentDetail,
     StudentFormData,
     StudentFormOptions,
+    UpcomingAttendance,
 } from '@/types';
 
 type Props = StudentFormOptions & {
     student: StudentDetail;
-    // その生徒の、今日以降の出席記録の授業回の日付（古い順）
-    upcomingAttendanceDates: string[];
+    // その生徒の、元の授業回か補講先の日付が今日以降の出席記録（元の授業回の日付の古い順）
+    upcomingAttendanceDates: UpcomingAttendance[];
     // 保護者の編集画面から来たときの、開いた元の保護者。戻る・保存・削除のあとはこの保護者の編集画面へ戻す
     // （編集で保護者を変えても、元の保護者に戻る）
     fromGuardianId: number | null;

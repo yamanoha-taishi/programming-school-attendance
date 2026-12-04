@@ -70,6 +70,12 @@ export type StudentDetail = {
     withdrawn: boolean;
 };
 
+// 生徒の出席記録のうち、元の授業回か補講先の授業回の日付が今日以降のもの（記録1件につき1つ）
+export type UpcomingAttendance = {
+    lesson_date: string; // 元の授業回の日付 "2026-12-08"
+    makeup_lesson_date: string | null; // 補講先の授業回の日付（無ければ null）
+};
+
 // 登録・編集のフォームで送るもの。選んでいない項目は空の文字・null
 export type StudentFormData = {
     name: string;

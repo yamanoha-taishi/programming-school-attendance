@@ -312,20 +312,29 @@ class StudentController extends Controller
     }
 
     /**
-     * その生徒の、今日以降の出席記録（欠席・遅刻の事前連絡、補講予定）の授業回の日付（古い順。記録1件につき1つ）。
-     * 画面で、授業を変えたときは全部の件数を、退会日を決めたときは退会日より後の件数を数える
+     * その生徒の出席記録（欠席・遅刻の事前連絡、補講予定）のうち、元の授業回か補講先の授業回の日付が今日以降のもの
+     * （元の授業回の日付の古い順。記録1件につき1つ）。元の授業回の日付と、補講先の日付（無ければ null）を渡す。
+     * 画面で、授業を変えたときは元の授業回が今日以降の件数を、退会日を決めたときは、
+     * 元の授業回か補講先のどちらかが退会日より後で今日以降の件数を数える
      *
-     * @return list<string>
+     * @return list<array{lesson_date: string, makeup_lesson_date: string|null}>
      */
     private function upcomingAttendanceDates(Student $student): array
     {
+        $today = today()->toDateString();
+
         return array_values(Attendance::query()
             ->where('student_id', $student->id)
-            ->whereHas('lesson', fn (Builder $query) => $query->whereDate('date', '>=', today()->toDateString()))
-            ->with('lesson')
+            ->where(fn (Builder $query) => $query
+                ->whereHas('lesson', fn (Builder $query) => $query->whereDate('date', '>=', $today))
+                ->orWhereHas('makeupLesson', fn (Builder $query) => $query->whereDate('date', '>=', $today)))
+            ->with(['lesson', 'makeupLesson'])
             ->get()
-            ->map(fn (Attendance $attendance) => $attendance->lesson->date->toDateString())
-            ->sort()
+            ->map(fn (Attendance $attendance) => [
+                'lesson_date' => $attendance->lesson->date->toDateString(),
+                'makeup_lesson_date' => $attendance->makeupLesson?->date->toDateString(),
+            ])
+            ->sortBy('lesson_date')
             ->all());
     }
 

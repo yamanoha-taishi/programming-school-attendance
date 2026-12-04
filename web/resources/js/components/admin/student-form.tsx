@@ -24,7 +24,11 @@ import {
     formatMonth,
     formatWithdrawalDate,
 } from '@/lib/student';
-import type { StudentFormData, StudentFormOptions } from '@/types';
+import type {
+    StudentFormData,
+    StudentFormOptions,
+    UpcomingAttendance,
+} from '@/types';
 
 // select の「未設定」の値（Radix の Select は空の文字を選択肢の値にできないため）
 const NONE = 'none';
@@ -68,8 +72,8 @@ export default function StudentForm({
     withdrawn?: boolean;
     // 編集する前の授業クラス・曜日・時間（編集のときだけ）
     original?: { schoolClassId: number; sectionId: number } | null;
-    // その生徒の、今日以降の出席記録の授業回の日付（編集のときだけ。古い順）
-    upcomingAttendanceDates?: string[];
+    // その生徒の、元の授業回か補講先の日付が今日以降の出席記録（編集のときだけ。元の授業回の日付の古い順）
+    upcomingAttendanceDates?: UpcomingAttendance[];
 }) {
     const { data, setData, errors } = form;
     const messages = Object.values(errors).filter(
@@ -85,6 +89,10 @@ export default function StudentForm({
         original !== null &&
         (data.school_class_id !== original.schoolClassId ||
             data.section_id !== original.sectionId);
+    // 今の曜日・時間の、これからの記録（元の授業回が今日以降のもの）の件数
+    const upcomingInPlacement = upcomingAttendanceDates.filter(
+        (item) => item.lesson_date >= (withdrawal?.today ?? ''),
+    ).length;
 
     // 休会の開始月で「もっと前の月」を選んでいるか。保存した開始月が先々月以前なら、開いたときから選んだ形にする
     const [leaveEarlier, setLeaveEarlier] = useState(
@@ -319,14 +327,13 @@ export default function StudentForm({
                             ownSectionId={original?.sectionId ?? null}
                             invalid={Boolean(errors.section_id)}
                         />
-                        {placementChanged &&
-                            upcomingAttendanceDates.length > 0 && (
-                                <Notice>
-                                    今の曜日・時間に、これからの欠席連絡などが
-                                    {upcomingAttendanceDates.length}
-                                    件あります。変えると出席記録・一覧に出なくなります。
-                                </Notice>
-                            )}
+                        {placementChanged && upcomingInPlacement > 0 && (
+                            <Notice>
+                                今の曜日・時間に、これからの欠席連絡などが
+                                {upcomingInPlacement}
+                                件あります。変えると出席記録・一覧に出なくなります。
+                            </Notice>
+                        )}
                     </div>
                 </FormSection>
             )}
@@ -617,18 +624,24 @@ function WithdrawalField({
     onChange: (value: string, custom: boolean) => void;
     options: WithdrawalOptions;
     invalid: boolean;
-    // その生徒の、今日以降の出席記録の授業回の日付
-    upcomingAttendanceDates: string[];
+    // その生徒の、元の授業回か補講先の日付が今日以降の出席記録
+    upcomingAttendanceDates: UpcomingAttendance[];
 }) {
-    const isListed = value === '' || options.monthEnds.includes(value);
     // 日付の欄の下のカレンダーを開いているか（押すと開き、日を選ぶと閉じる）
     const [calendarOpen, setCalendarOpen] = useState(false);
     const selectValue = custom ? CUSTOM : value === '' ? NONE : value;
-    // 退会日より後の記録（出席記録・一覧に出なくなる）の件数
+    // 退会日より後で今日以降の日（出席記録・一覧に出なくなる）か
+    const isAfterWithdrawal = (date: string | null) =>
+        date !== null && date > value && date >= options.today;
+    // 退会日より後の記録の件数。元の授業回か補講先のどちらかが退会日より後なら、1件と数える
     const afterWithdrawal =
         value === ''
             ? 0
-            : upcomingAttendanceDates.filter((date) => date > value).length;
+            : upcomingAttendanceDates.filter(
+                  (item) =>
+                      isAfterWithdrawal(item.lesson_date) ||
+                      isAfterWithdrawal(item.makeup_lesson_date),
+              ).length;
 
     return (
         <div className="grid gap-2">
@@ -637,10 +650,10 @@ function WithdrawalField({
                 value={selectValue}
                 onValueChange={(next) => {
                     if (next === CUSTOM) {
-                        // 選び直すまでは、今の日付のまま（月末から指定に変えたときは空にする）
-                        onChange(custom && !isListed ? value : '', true);
-                        // まだ日が無いときは、すぐ選べるようにカレンダーを開いて出す
-                        setCalendarOpen(!custom || isListed);
+                        // すでに退会日があれば（月末の日でも）消さずに、日付の欄にその日を出す
+                        onChange(value, true);
+                        // まだ日が無いときだけ、すぐ選べるようにカレンダーを開いて出す
+                        setCalendarOpen(value === '');
 
                         return;
                     }
