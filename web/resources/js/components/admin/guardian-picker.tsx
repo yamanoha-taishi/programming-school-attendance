@@ -14,6 +14,20 @@ import { cn } from '@/lib/utils';
 import type { GuardianOption } from '@/types';
 
 /**
+ * 選びたい保護者がまだ登録されていないときの案内。生徒の登録画面のボタンの下と、シートの検索が0件のときに出す。
+ * 「保護者一覧」（かぎかっこを含む）は、途中で折り返さない
+ */
+export function GuardianMissingHint({ className }: { className?: string }) {
+    return (
+        <p className={cn('text-sm text-muted-foreground', className)}>
+            保護者がまだ登録されていないときは、先に
+            <span className="whitespace-nowrap">「保護者一覧」</span>
+            から登録してください。
+        </p>
+    );
+}
+
+/**
  * 生徒の保護者を選ぶ。押すと下からシートが出て、検索して選ぶ（デザイントークン定義書「保護者を選ぶ部品」）。
  * 保護者の全員を、画面を開いたときにまとめて受け取っているので、検索は画面の中で絞り込む。
  * 検索していないときは、入力中の生徒と苗字が同じ保護者を「候補」として一番上にまとめる
@@ -138,7 +152,15 @@ export default function GuardianPicker({
                         </p>
                     </div>
                     <div className="overflow-y-auto">
-                        {candidates.length === 0 ? (
+                        {keyword !== '' && matched.length === 0 ? (
+                            // 検索して0件のときは、一覧が0件のときと同じ形で、保護者が未登録のときの案内を出す
+                            <div className="grid gap-1 px-3 py-10 text-center">
+                                <p className="text-base font-semibold">
+                                    「{query.trim()}」に一致する保護者はいません
+                                </p>
+                                <GuardianMissingHint />
+                            </div>
+                        ) : candidates.length === 0 ? (
                             <GuardianList
                                 label="保護者"
                                 guardians={others}

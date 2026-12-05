@@ -149,6 +149,8 @@ describe('保護者の編集画面', () => {
         expect(screen.getByLabelText(/名前必須/)).toBeTruthy();
         expect(screen.getByLabelText('名前カナ（任意）')).toBeTruthy();
         expect(screen.getByLabelText('メールアドレス（任意）')).toBeTruthy();
+        // 見出しは、保護者・生徒・スタッフで「基本情報」にそろえる
+        expect(screen.getByRole('heading', { name: '基本情報' })).toBeTruthy();
     });
 
     it('生徒（退会した生徒を含む）がいる保護者は、削除の代わりに削除できないことを出す', () => {

@@ -16,6 +16,11 @@ class Staff extends Authenticatable
     use HasFactory, SoftDeletes;
 
     /**
+     * 権限。画面では full_access を「出席記録＋管理」、attendance_only を「出席記録のみ」と呼ぶ
+     */
+    public const ROLES = ['full_access', 'attendance_only'];
+
+    /**
      * updateやfill経由でpasswordに平文を代入しても、自動でハッシュ化される。
      * 既にハッシュ化済みの値（Hash::makeで作った値）を代入した場合は
      * 二重ハッシュ化されない（Hash::isHashed()で判定される）。
