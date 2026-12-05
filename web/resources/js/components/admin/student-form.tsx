@@ -5,7 +5,7 @@ import { useState } from 'react';
 import type { FormEvent, MouseEvent, ReactNode } from 'react';
 import DayCalendar from '@/components/admin/day-calendar';
 import GuardianPicker, {
-    NEW_FAMILY_HINT,
+    GuardianMissingHint,
 } from '@/components/admin/guardian-picker';
 import SectionPicker from '@/components/admin/section-picker';
 import FieldLabel, { RequiredBadge } from '@/components/field-label';
@@ -385,11 +385,7 @@ export default function StudentForm({
                         inputId="guardian_id"
                         message={errors.guardian_id}
                     />
-                    {creating && (
-                        <p className="text-sm text-muted-foreground">
-                            {NEW_FAMILY_HINT}
-                        </p>
-                    )}
+                    {creating && <GuardianMissingHint />}
                 </div>
             </FormSection>
 
