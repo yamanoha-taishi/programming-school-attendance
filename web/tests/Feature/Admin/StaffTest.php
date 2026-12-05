@@ -318,20 +318,24 @@ class StaffTest extends TestCase
     public function test_lowered_staff_stays_logged_in_but_cannot_open_admin_pages()
     {
         $staff = Staff::factory()->create(['role' => 'full_access']);
+        $this->insertSession('staff-phone', $staff->id);
 
         $this->actingAs($this->me, 'staff')
             ->patch(route('admin.staff.update', $staff), $this->validInput(['role' => 'attendance_only']))
             ->assertSessionHasNoErrors();
 
+        // 権限は下がるが、ログイン中のセッションは消さない（ログアウトさせない）
+        $this->assertSame('attendance_only', $staff->refresh()->role);
+        $this->assertDatabaseHas('sessions', ['id' => 'staff-phone']);
+
         // 次に管理画面を開くと 403。出席記録・一覧はそのまま使える
-        $this->actingAs($staff->refresh(), 'staff')->get(route('admin.staff.index'))->assertForbidden();
+        $this->actingAs($staff, 'staff')->get(route('admin.staff.index'))->assertForbidden();
         $this->actingAs($staff, 'staff')->get(route('admin.attendances.index'))->assertOk();
-        $this->assertAuthenticatedAs($staff, 'staff');
     }
 
     // ---- 削除 ----
 
-    public function test_destroy_soft_deletes_staff_and_ends_their_login()
+    public function test_destroy_soft_deletes_staff_and_blocks_login()
     {
         $staff = Staff::factory()->create();
 
