@@ -1,15 +1,13 @@
 import { useFlashToast } from '@/hooks/use-flash-toast';
-import { useAppearance } from '@/hooks/use-appearance';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 
 function Toaster({ ...props }: ToasterProps) {
-    const { appearance } = useAppearance();
-
     useFlashToast();
 
     return (
         <Sonner
-            theme={appearance}
+            // ライトモードのみ
+            theme="light"
             className="toaster group"
             position="bottom-right"
             // 画面の下に固定しているタブバー（高さ約60px）に重ならないよう、その上に出す（スマホ幅でも同じ）
