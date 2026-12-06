@@ -108,7 +108,7 @@ class AuthenticationTest extends TestCase
 
         $response = $this->actingAs($guardian, 'guardian')->post(route('logout'));
 
-        $response->assertRedirect('/');
+        $response->assertRedirect(route('login'));
 
         $this->assertGuest('guardian');
     }
@@ -119,7 +119,7 @@ class AuthenticationTest extends TestCase
 
         $response = $this->actingAs($staff, 'staff')->post(route('logout'));
 
-        $response->assertRedirect('/');
+        $response->assertRedirect(route('login'));
 
         $this->assertGuest('staff');
     }
@@ -134,7 +134,7 @@ class AuthenticationTest extends TestCase
 
         $response = $this->post(route('logout'));
 
-        $response->assertRedirect('/');
+        $response->assertRedirect(route('login'));
 
         $this->assertGuest('guardian');
         $this->assertGuest('staff');

@@ -84,7 +84,8 @@ class ProfilePasswordUpdateTest extends TestCase
 
         $response
             ->assertSessionHasNoErrors()
-            ->assertRedirect(route('profile.edit'));
+            ->assertRedirect(route('profile.edit'))
+            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'パスワードを変更しました']);
 
         $this->assertTrue(Hash::check('new-password', $staff->fresh()->password));
     }

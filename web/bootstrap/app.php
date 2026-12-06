@@ -2,7 +2,6 @@
 
 use App\Http\Middleware\Authenticate;
 use App\Http\Middleware\EnsureStaffHasRole;
-use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -18,7 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        $middleware->encryptCookies(except: ['sidebar_state']);
 
         // 本番環境（実装ロードマップPhase 6）はRenderのWeb Service上で動かす
         // 予定で、外部からのリクエストは必ずRenderのリバースプロキシを経由する
@@ -58,7 +57,6 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         $middleware->web(append: [
-            HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);

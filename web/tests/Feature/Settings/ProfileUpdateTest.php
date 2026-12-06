@@ -5,7 +5,8 @@ namespace Tests\Feature\Settings;
 use App\Models\Guardian;
 use App\Models\Staff;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class ProfileUpdateTest extends TestCase
@@ -59,6 +60,7 @@ class ProfileUpdateTest extends TestCase
 
         $updateResponse = $this->patch(route('profile.update'), [
             'name' => 'スタッフ更新後の氏名',
+            'name_kana' => $staff->name_kana,
             'email' => $staff->email,
         ]);
 
@@ -150,169 +152,155 @@ class ProfileUpdateTest extends TestCase
         $this->assertSame('reused@example.com', $guardian->fresh()->email);
     }
 
-    public function test_user_can_delete_their_account()
+    public function test_profile_page_passes_the_staff_profile()
     {
-        $guardian = Guardian::factory()->create();
+        $staff = Staff::factory()->create([
+            'member_code' => '5003',
+            'name' => '加藤 隆',
+            'name_kana' => 'カトウ タカシ',
+            'email' => null,
+            'role' => 'attendance_only',
+            'note' => '内部のメモ',
+        ]);
 
-        $response = $this
-            ->actingAs($guardian, 'guardian')
-            ->delete(route('profile.destroy'), [
-                'password' => 'password',
-            ]);
-
-        $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('home'));
-
-        $this->assertGuest('guardian');
-
-        // GuardianはSoftDeletesを使っているため、行自体は消えず
-        // deleted_atが入る（fresh()はグローバルスコープを無視するため
-        // 論理削除後も行を取得できる。物理削除ではないことに注意）。
-        $this->assertSoftDeleted($guardian);
+        $this->actingAs($staff, 'staff')
+            ->get(route('profile.edit'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('settings/profile')
+                ->where('profile', [
+                    'name' => '加藤 隆',
+                    'name_kana' => 'カトウ タカシ',
+                    'email' => null,
+                    'member_code' => '5003',
+                    'role' => 'attendance_only',
+                ])
+                ->has('passwordRules'));
     }
 
-    public function test_correct_password_must_be_provided_to_delete_account()
+    public function test_profile_page_passes_no_role_for_a_guardian()
     {
         $guardian = Guardian::factory()->create();
 
-        $response = $this
-            ->actingAs($guardian, 'guardian')
-            ->from(route('profile.edit'))
-            ->delete(route('profile.destroy'), [
-                'password' => 'wrong-password',
-            ]);
-
-        $response
-            ->assertSessionHasErrors('password')
-            ->assertRedirect(route('profile.edit'));
-
-        $this->assertNotNull($guardian->fresh());
+        $this->actingAs($guardian, 'guardian')
+            ->get(route('profile.edit'))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('profile.member_code', $guardian->member_code)
+                ->where('profile.role', null));
     }
 
-    public function test_deleting_account_targets_the_most_recently_logged_in_guard_when_both_are_authenticated()
+    public function test_staff_name_and_kana_are_normalized_before_saving()
     {
-        // 同一ブラウザで保護者としてログイン中に、スタッフとして
-        // ログインし直した場合、退会（論理削除）の対象はスタッフ自身に
-        // なるべき（App\Http\Middleware\Authenticateがactive_guardを
-        // 優先することの、profile.destroy経路でのE2E検証）。保護者の
-        // レコードもログイン状態も無関係に保たれ、削除対象であるスタッフ
-        // 側だけがログアウト・論理削除されることを確認する。
-        $guardian = Guardian::factory()->create();
         $staff = Staff::factory()->create();
 
-        $this->post(route('login'), [
-            'member_code' => $guardian->member_code,
-            'password' => 'password',
-        ]);
-
-        $this->post(route('login'), [
-            'member_code' => $staff->member_code,
-            'password' => 'password',
-        ]);
-
-        $response = $this->delete(route('profile.destroy'), [
-            'password' => 'password',
-        ]);
-
-        $response
+        $this->actingAs($staff, 'staff')
+            ->patch(route('profile.update'), [
+                'name' => '　加藤　　隆 ',
+                'name_kana' => 'かとう　ﾀｶｼ',
+                'email' => '',
+            ])
             ->assertSessionHasNoErrors()
-            ->assertRedirect(route('home'));
+            ->assertRedirect(route('profile.edit'))
+            ->assertInertiaFlash('toast', ['type' => 'success', 'message' => 'プロフィールを保存しました']);
 
-        // 削除対象はスタッフ自身のみ。無関係な保護者のログイン状態は
-        // 巻き添えでログアウトされない。
-        $this->assertGuest('staff');
-        $this->assertAuthenticatedAs($guardian, 'guardian');
+        $staff->refresh();
 
-        $this->assertSoftDeleted($staff);
-        $this->assertNotNull($guardian->fresh());
-        $this->assertNull($guardian->fresh()->deleted_at);
+        $this->assertSame('加藤 隆', $staff->name);
+        $this->assertSame('カトウ タカシ', $staff->name_kana);
     }
 
-    public function test_deleting_account_removes_other_devices_sessions_for_the_same_account()
+    public function test_staff_name_kana_is_required()
+    {
+        $staff = Staff::factory()->create();
+
+        $this->actingAs($staff, 'staff')
+            ->patch(route('profile.update'), [
+                'name' => $staff->name,
+                'name_kana' => '　',
+                'email' => '',
+            ])
+            ->assertSessionHasErrors(['name_kana' => '名前カナを入力してください。']);
+    }
+
+    public function test_name_kana_must_be_katakana()
+    {
+        $staff = Staff::factory()->create();
+
+        $this->actingAs($staff, 'staff')
+            ->patch(route('profile.update'), [
+                'name' => $staff->name,
+                'name_kana' => 'Kato',
+                'email' => '',
+            ])
+            ->assertSessionHasErrors(['name_kana' => '名前カナは全角カタカナで入力してください。']);
+    }
+
+    public function test_guardian_name_kana_is_optional()
     {
         $guardian = Guardian::factory()->create();
 
-        // 別デバイスでログイン中だったセッションを想定して直接1行仕込む
-        DB::table('sessions')->insert([
-            'id' => 'other-device-session',
-            'guardian_id' => $guardian->id,
-            'staff_id' => null,
-            'payload' => base64_encode(serialize([])),
-            'last_activity' => now()->timestamp,
-        ]);
+        $this->actingAs($guardian, 'guardian')
+            ->patch(route('profile.update'), [
+                'name' => $guardian->name,
+                'name_kana' => '',
+                'email' => '',
+            ])
+            ->assertSessionHasNoErrors();
 
-        $response = $this
-            ->actingAs($guardian, 'guardian')
-            ->delete(route('profile.destroy'), [
-                'password' => 'password',
-            ]);
-
-        $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('home'));
-
-        $this->assertDatabaseMissing('sessions', [
-            'id' => 'other-device-session',
-        ]);
+        $this->assertNull($guardian->fresh()->name_kana);
     }
 
-    public function test_deleting_account_does_not_invalidate_unrelated_sessions()
+    public function test_staff_can_clear_the_email()
     {
-        $guardian = Guardian::factory()->create();
-        $otherGuardian = Guardian::factory()->create();
+        $staff = Staff::factory()->create(['email' => 'kato@example.com']);
 
-        // 別の保護者のセッション（本人の退会に巻き込まれてはいけない）
-        DB::table('sessions')->insert([
-            'id' => 'unrelated-guardian-session',
-            'guardian_id' => $otherGuardian->id,
-            'staff_id' => null,
-            'payload' => base64_encode(serialize([])),
-            'last_activity' => now()->timestamp,
-        ]);
+        $this->actingAs($staff, 'staff')
+            ->patch(route('profile.update'), [
+                'name' => $staff->name,
+                'name_kana' => $staff->name_kana,
+                'email' => '',
+            ])
+            ->assertSessionHasNoErrors();
 
-        $this
-            ->actingAs($guardian, 'guardian')
-            ->delete(route('profile.destroy'), [
-                'password' => 'password',
-            ]);
-
-        $this->assertDatabaseHas('sessions', ['id' => 'unrelated-guardian-session']);
+        $this->assertNull($staff->fresh()->email);
     }
 
-    public function test_deleting_account_invalidates_the_requesting_browsers_own_session_using_the_real_driver()
+    public function test_staff_email_must_be_unique_among_staff()
     {
-        // phpunit.xmlはSESSION_DRIVER=arrayを強制しているため、実際の
-        // GuardAwareDatabaseSessionHandlerを通した「削除した自分のセッション
-        // 行が同じIDのまま復活しない」ことまではこのテストでしか検証できない
-        // （パスワードリセット時に起きたバグと同型の回帰確認）。
-        config(['session.driver' => 'guard-aware-database']);
+        $staff = Staff::factory()->create();
+        $other = Staff::factory()->create(['email' => 'taken@example.com']);
 
-        $guardian = Guardian::factory()->create();
-        $cookieName = config('session.cookie');
+        $this->actingAs($staff, 'staff')
+            ->patch(route('profile.update'), [
+                'name' => $staff->name,
+                'name_kana' => $staff->name_kana,
+                'email' => $other->email,
+            ])
+            ->assertSessionHasErrors(['email' => 'このメールアドレスは、ほかのスタッフが使っています。']);
+    }
 
-        $this->post(route('login'), [
-            'member_code' => $guardian->member_code,
-            'password' => 'password',
-        ])->assertRedirect('/');
+    public function test_staff_cannot_change_their_own_role_or_member_code()
+    {
+        $staff = Staff::factory()->create(['member_code' => '5004', 'role' => 'attendance_only']);
 
-        $currentSessionId = $this->app['session']->getId();
+        $this->actingAs($staff, 'staff')
+            ->patch(route('profile.update'), [
+                'name' => $staff->name,
+                'name_kana' => $staff->name_kana,
+                'email' => '',
+                'role' => 'full_access',
+                'member_code' => '5999',
+            ])
+            ->assertSessionHasNoErrors();
 
-        $response = $this
-            ->withCookie($cookieName, $currentSessionId)
-            ->delete(route('profile.destroy'), [
-                'password' => 'password',
-            ]);
+        $staff->refresh();
 
-        $response
-            ->assertSessionHasNoErrors()
-            ->assertRedirect(route('home'));
+        $this->assertSame('attendance_only', $staff->role);
+        $this->assertSame('5004', $staff->member_code);
+    }
 
-        $this->assertDatabaseMissing('sessions', ['id' => $currentSessionId]);
-
-        // 新しいセッションIDに切り替わっており、ログアウト済みであること
-        $this->withCookie($cookieName, $currentSessionId)
-            ->get(route('profile.edit'))
-            ->assertRedirect(route('login'));
+    public function test_account_deletion_and_appearance_routes_do_not_exist()
+    {
+        $this->assertFalse(Route::has('profile.destroy'));
+        $this->assertFalse(Route::has('appearance.edit'));
     }
 }
