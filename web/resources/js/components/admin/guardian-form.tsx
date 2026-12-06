@@ -15,9 +15,16 @@ import type { GuardianFormData } from '@/types';
 
 /**
  * 未保存の変更があるときに、「‹ 戻る」「キャンセル」で画面を離れる前に確認を出す。
- * guard(href) を「戻る」「キャンセル」の onClick に渡し、dialog を画面に置く
+ * guard(href) を「戻る」「キャンセル」の onClick に渡し、dialog を画面に置く。
+ * 「戻る」ではなく別の画面へ移るとき（プロフィール設定の下のタブバー）は、text で見出しとボタンの文を変える
  */
-export function useUnsavedChangesGuard(isDirty: boolean) {
+export function useUnsavedChangesGuard(
+    isDirty: boolean,
+    text: { title: string; confirmLabel: string } = {
+        title: '保存せずに戻りますか？',
+        confirmLabel: '保存せずに戻る',
+    },
+) {
     const [pendingHref, setPendingHref] = useState<string | null>(null);
 
     function guard(href: string) {
@@ -42,10 +49,10 @@ export function useUnsavedChangesGuard(isDirty: boolean) {
 
                 setPendingHref(null);
             }}
-            title="保存せずに戻りますか？"
+            title={text.title}
             message="入力した内容は消えます。"
             cancelLabel="編集を続ける"
-            confirmLabel="保存せずに戻る"
+            confirmLabel={text.confirmLabel}
             tone="danger"
         />
     );

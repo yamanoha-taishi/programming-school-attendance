@@ -1,6 +1,7 @@
 import { Link, usePage } from '@inertiajs/react';
 import { CircleUserRound, ClipboardList, Users } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { createContext, useContext, useEffect, useRef } from 'react';
+import type { MouseEvent, ReactNode, RefObject } from 'react';
 import { menu } from '@/routes/admin';
 import { index as attendancesIndex } from '@/routes/admin/attendances';
 import { edit as profileEdit } from '@/routes/profile';
@@ -41,15 +42,44 @@ const tabs: Tab[] = [
     },
 ];
 
+// 下のタブバーを押したときに、ページの側で止めるための関数（未保存の変更があれば確認を出す）
+type TabGuard = (href: string) => (event: MouseEvent) => void;
+
+const TabGuardContext = createContext<RefObject<TabGuard | null> | null>(null);
+
+/**
+ * 下のタブバーで別の画面へ移る前に、ページの側で止める（プロフィール設定の未保存の確認）。
+ * タブバーはレイアウトの中にあるので、ページから関数を預けておき、タブを押したときにレイアウトが呼ぶ
+ */
+export function useTabGuard(guard: TabGuard) {
+    const guardRef = useContext(TabGuardContext);
+
+    // 入力のたびに関数が変わるので、描画のたびに預け直す
+    useEffect(() => {
+        if (guardRef === null) {
+            return;
+        }
+
+        guardRef.current = guard;
+
+        return () => {
+            guardRef.current = null;
+        };
+    });
+}
+
 export default function StaffLayout({ children }: { children: ReactNode }) {
     const { url, props } = usePage();
+    const guardRef = useRef<TabGuard | null>(null);
     const visibleTabs = tabs.filter(
         (tab) => !tab.fullAccessOnly || props.auth.role === 'full_access',
     );
 
     return (
         <div className="min-h-dvh bg-background">
-            <main className="pb-16">{children}</main>
+            <TabGuardContext value={guardRef}>
+                <main className="pb-16">{children}</main>
+            </TabGuardContext>
 
             <nav className="fixed inset-x-0 bottom-0 flex border-t border-border bg-card">
                 {visibleTabs.map((tab) => {
@@ -62,6 +92,9 @@ export default function StaffLayout({ children }: { children: ReactNode }) {
                         <Link
                             key={tab.label}
                             href={tab.href}
+                            onClick={(event) =>
+                                guardRef.current?.(tab.href)(event)
+                            }
                             className={`flex flex-1 flex-col items-center gap-1 pt-2.5 pb-2 text-[10px] ${
                                 isActive
                                     ? 'font-bold text-primary'
